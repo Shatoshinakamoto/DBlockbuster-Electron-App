@@ -1,48 +1,193 @@
-# DBlockbuster-Electron-App
-- This is a Electron Application Which utilizes a local Sqlite DB stored under your home folder in a directory such as DBlockbuster/ElectronApp/database.sqlite3 to store paths of your movies when you drag and drop them into it
-- Serves them publicly over a /video and /videoplayer endpoint with a randomly generated subdomain from try.cloudflare.com
-- Connects to DBlockbuster's gateway server so it can build a database of what you are providing
+# DBlockbuster Electron App
 
+A cross-platform Electron desktop application for providing movies and TV shows over the DBlockbuster decentralized network. Providers drag and drop video files, associate them with TMDB metadata, and serve them to the network through configurable relay methods including Cloudflare Tunnels and WebRTC STUN/TURN servers.
 
-# The videoplayer endpoint has request query parameters as such!
-- ?tmdbId={id} This is the movie or tv show id that tmdb created for it!
-- &type={movie|tv} is it a movie or tv show your looking to play!
-- &quality={hd|cam|sd} what quality you want!
-- &fileIndex={number} what index starting from 0 if providing more then one file for this movie or tv show this will be how you get that file!
-- &season={number} if its tv show you can specify season
-- &episode={number} if its tv show you can specify episode to look for to play!
+## Architecture
 
-# The video endpoint has the same request query parameters
-- but you need to request this endpoint with headers that include range basically use this endpoint for if you have a website that has a video element in it then you would set its src to this video endpoint using the proper query parameters for that specific film!
+DBlockbuster is a decentralized movie and TV show providing network. The system consists of three repositories:
 
-# How it serves files publicly
-![Untitled-2024-02-02-2241-Cropped](https://github.com/john1234brown/DBlockbuster-Electron-App/assets/8825800/0146e6af-9d26-41de-ab42-aa60da75c79e)
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    DBlockbuster Network                      │
+│                                                              │
+│  ┌──────────────┐    ┌──────────────┐    ┌───────────────┐  │
+│  │  Electron App │◄──►│   Gateway    │◄──►│  Relay Nodes  │  │
+│  │  (Provider)   │    │   Server     │    │               │  │
+│  │              │    │              │    │               │  │
+│  │  This repo   │    │  old-private │    │  old-private  │  │
+│  └──────┬───────┘    └──────┬───────┘    └───────┬───────┘  │
+│         │                   │                    │          │
+│         │            ┌──────┴───────┐            │          │
+│         │            │  Admin Panel │            │          │
+│         │            │  (Moderation)│            │          │
+│         │            └──────────────┘            │          │
+│         │                                        │          │
+│         └───────────┬────────────────────────────┘          │
+│                     │                                        │
+│              ┌──────┴───────┐                               │
+│              │   Security   │                               │
+│              │    Layer     │                               │
+│              │  (Tamper     │                               │
+│              │   Detection) │                               │
+│              └──────────────┘                               │
+└─────────────────────────────────────────────────────────────┘
+```
 
-# Screenshots
+| Repository | Visibility | Purpose |
+|---|---|---|
+| [DBlockbuster-Electron-App](https://github.com/shatoshinakamoto/dblockbuster-electron-app) | **Public** | Provider desktop app — this repo |
+| [dblockbuster-old-private](https://github.com/shatoshinakamoto/dblockbuster-old-private) | Private | Gateway server, relay nodes, admin/moderation panel |
+| [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) | Private | Tamper detection, Merkle hash verification, security modules |
 
-# Gifs
+## Features
 
+- **TMDB Integration** — Browse popular, top-rated, and newest movies and TV shows. Search by title and associate local video files with TMDB metadata.
+- **Drag-and-Drop Upload** — Drag video files onto the app to register them as providable content.
+- **P2P Video Serving** — An embedded Express server streams video files with range-request support.
+- **Multiple Relay Modes** — Connect via Cloudflare Tunnels, WebRTC with STUN/TURN servers (no port forwarding needed), or both.
+- **HTTP API** — REST API client for gateway communication alongside WebSocket.
+- **Gateway Connection** — Authenticates with the DBlockbuster gateway using RSA key pairs and JWT challenge-response, then announces providable content.
+- **Local SQLite Database** — Tracks all registered movies and TV episodes in `~/DBlockbuster/ElectronApp/database.sqlite3`.
+- **System Tray** — Minimises to the system tray so the provider keeps running in the background.
+- **Tamper Detection** — Verifies file integrity using Merkle hash verification from [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security).
 
-# Credits
+## Prerequisites
 
-### This utilizes a custom made version of cloudflared node module to be compatabile with electron applications!
-- The original cloudflared node module that was modified can be found here!
-https://github.com/JacobLinCool/node-cloudflared
-- Which now he has responded and released the fix to it where you can specify the binary location utilizing process.env.CLOUDFLARED_BIN variable to Override the binary path location so you can still use his module now in electron apps please feel free to donate to him as well!
+- [Node.js](https://nodejs.org/) v18+
+- [npm](https://www.npmjs.com/)
+- A [TMDB API](https://www.themoviedb.org/settings/api) Bearer token
 
-### Vampeyer
-- He helped me make streampal will teaching me the basics of htmls and css without that I wouldn't have any graphical application to work with electron at all!
-- His github can be found here https://github.com/vampeyer/
+## Setup
 
-### NullPixels
-- He originally got me a computer years ago and got me into programming without him i wouldn't be here today!
-- HIs github can be found here https://github.com/nullpixels
+```bash
+git clone https://github.com/shatoshinakamoto/dblockbuster-electron-app.git
+cd dblockbuster-electron-app
+npm install
+```
 
-### TMDB
-- This uses TMDB api to display movies and tvshows inside the electron application https://www.themoviedb.org/?language=en-US
-### Electron Builder
-- This uses electron builder by https://github.com/electron-userland/electron-builder to build the executable runnable application please feel free to donate to them as well!
-### Electron
-- This uses electron which is free and open source project please feel free to donate to them as well!
-### NodeJs
-- This application is made in NodeJs
+If using Cloudflare Tunnel relay mode, download [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) for your platform and place the binary in `cloudflared/bin/`.
+
+On first launch the app copies `config.json` to `~/DBlockbuster/ElectronApp/config.json`. Edit that file to configure your setup.
+
+## Configuration
+
+```json
+{
+  "debug": false,
+  "providerUsername": "Provider",
+  "websocket": false,
+  "websocket_gateway": "wss://gateway.dblockbuster.com",
+  "tmdbApiToken": "YOUR_TMDB_API_TOKEN_HERE",
+  "maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops": 20,
+  "relay_mode": "auto",
+  "stun_servers": [
+    "stun:stun.l.google.com:19302",
+    "stun:stun1.l.google.com:19302"
+  ],
+  "turn_servers": [],
+  "api_base_url": "",
+  "api_enabled": true
+}
+```
+
+| Option | Description |
+|---|---|
+| `tmdbApiToken` | Your TMDB API Bearer token |
+| `websocket` | Enable WebSocket connection to gateway |
+| `websocket_gateway` | Gateway WebSocket URL |
+| `relay_mode` | `"auto"` (try WebRTC then tunnel), `"webrtc"` (STUN/TURN only), or `"tunnel"` (Cloudflare only) |
+| `stun_servers` | List of STUN server URLs for WebRTC NAT traversal |
+| `turn_servers` | List of TURN server configs `[{ "url": "...", "username": "...", "credential": "..." }]` |
+| `api_base_url` | Gateway HTTP API base URL (empty to disable) |
+| `api_enabled` | Enable HTTP API client alongside WebSocket |
+
+## Usage
+
+```bash
+npm start
+```
+
+1. Accept the EULA on first launch.
+2. Browse or search for a movie/TV show in the app.
+3. Click a title to open the Upload tab, then drag and drop the video file.
+4. The app starts an Express server on port 2097 and establishes the relay connection.
+5. Connect to the gateway to announce your content to the DBlockbuster network.
+
+### Provider API Endpoints
+
+The app exposes these local HTTP endpoints:
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/` | GET | Health check |
+| `/providable` | GET | List all providable content |
+| `/video?tmdbId=&type=&quality=` | GET | Raw video stream (supports `Range` headers) |
+| `/videoplayer?tmdbId=&type=&quality=` | GET | HTML video player |
+| `/api/v1/status` | GET | Provider status and stats |
+| `/api/v1/webrtc/offer` | POST | WebRTC signaling offer |
+| `/api/v1/webrtc/ice-candidate` | POST | WebRTC ICE candidate exchange |
+
+For TV shows, add `&season=` and `&episode=` query parameters to video endpoints.
+
+### Gateway HTTP API
+
+When `api_base_url` is configured, the app communicates with the gateway via REST:
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/v1/providers/register` | POST | Register as a content provider |
+| `/api/v1/providers/content` | POST | Announce providable content |
+| `/api/v1/providers/heartbeat` | POST | Keep-alive heartbeat |
+| `/api/v1/providers/disconnect` | POST | Graceful disconnect |
+| `/api/v1/network/status` | GET | Network status overview |
+| `/api/v1/network/providers` | GET | Search for content providers |
+
+## Building
+
+```bash
+npm run pack    # unpacked build
+npm run dist    # distributable installer
+```
+
+Supported targets: Windows (NSIS), macOS (DMG), Linux (AppImage).
+
+## Project Structure
+
+```
+index.js              — Electron main process (window, IPC, TMDB lookups)
+index2.js             — P2P service (Express server, relay, gateway WebSocket)
+preload.js            — Context bridge for the renderer
+config.json           — Default configuration
+gui/                  — Frontend HTML, CSS, and scripts
+lib/
+  api-client.js       — Gateway HTTP API client
+  db.js               — SQLite database helpers
+  status.js           — Status display for renderer
+  utils.js            — GUI utility functions
+  webrtc.js           — WebRTC STUN/TURN relay module
+  utilities/
+    sanitizers.js     — Input sanitisation functions
+    s.js              — Security environment setup
+    tCheck.js         — Tamper detection (Merkle hash verification)
+    utility.js        — Crypto, WebSocket, and helper utilities
+cloudflared/          — Bundled Cloudflare tunnel wrapper for Electron
+build/                — App icons and installer assets
+```
+
+## Credits
+
+- **Cloudflared Node Module** — Based on [JacobLinCool/node-cloudflared](https://github.com/JacobLinCool/node-cloudflared), modified for Electron compatibility.
+- **Vampeyer** — Helped build the StreamPal UI that this app's frontend is based on. [GitHub](https://github.com/vampeyer/)
+- **NullPixels** — [GitHub](https://github.com/nullpixels)
+- **TMDB** — Movie and TV metadata from [The Movie Database](https://www.themoviedb.org/).
+- **Electron Builder** — [electron-userland/electron-builder](https://github.com/electron-userland/electron-builder)
+
+## Related Repositories
+
+- [dblockbuster-old-private](https://github.com/shatoshinakamoto/dblockbuster-old-private) — Gateway server, relay nodes, and admin/moderation panel
+- [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) — Security layer: tamper detection and Merkle hash verification
+- [StreamPal](https://github.com/shatoshinakamoto/streampal) — StreamPal movie streaming website (consumer-facing frontend)
+
+## License
+
+[GPL-3.0](LICENSE)
