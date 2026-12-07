@@ -23,5 +23,13 @@
   "ice_check_interval": 300000,
   "offline_mode": false,
   "api_base_url": "",
-  "api_enabled": true
+  "api_enabled": true,
+  "bandwidth": {
+    "perPeerLimit": 5242880,
+    "totalLimit": 52428800
+  },
+  "connections": {
+    "maxPeers": 10,
+    "queueSize": 5
+  }
 }
