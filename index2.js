@@ -97,62 +97,6 @@ var webrtcRelay = null;
 var apiClient = null;
 var connectionManager = null;
 var iceRegistry = null;
-const getmac = require('getmac');
-const express = require("express");
-const rateLimit = require('express-rate-limit');
-const app = express();
-
-// Define your rate limiter
-const limiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 30, // limit each IP to 100 requests per windowMs
-  skip: (req, res) => {
-    // Skip rate limiting for localhost requests or customize as needed
-    //return req.ip === '127.0.0.1';
-
-  },
-  keyGenerator: (req) => {
-    // Use CF-Connecting-IP header as the key for rate limiting
-    return req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.ip;
-  },
-});
-
-// Apply the rate limiter to all requests
-app.use(limiter);
-
-const { Notification } = require('electron');
-const http = require("node:http");
-const helmet = require("helmet");
-// Use Helmet! For added layer of security!
-app.use(helmet({
-  contentSecurityPolicy: {
-    directives: {
-      scriptSrc: ["'self'", "'unsafe-inline'"],
-    }
-  },
-}));
-const { tunnel } = require(path.join(path.dirname(process.execPath), '/cloudflared/tunnel.js'));
-const isEqual = require('lodash/isEqual');
-const jwt = require('jsonwebtoken');
-//const config = JSON.parse(fs.readFileSync('./configs/config.json', 'utf-8'));
-let config = { localProvide: true };
-let retries = 0;
-let retriesTunnel = 0;
-/*
-/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-This is our main function responsible for starting everything in the proper ordering that we need so we can prepare based on different configuration setups aka our bootstrap process!
-/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-*/
-function startStopP2P() {
-    if (p2pRunning){
-      if (eventsWebsocket) eventsWebsocket.close();
-      if (httpserver) httpserver.close();
-      if (connectionManager) connectionManager.destroy();
-      if (webrtcRelay) webrtcRelay.closeAll();
-      if (iceRegistry) iceRegistry.destroy();
-      if (apiClient) apiClient.disconnect();
-      connectionManager = null;
-      iceRegistry = null;
       p2pRunning = false;
     }else{
       retries=0;
@@ -201,94 +145,6 @@ async function startP2PService (){
 
     iceRegistry.startHealthChecks();
 
-    if (configjson.api_enabled && configjson.api_base_url) {
-      apiClient = new GatewayAPIClient({
-        api_base_url: configjson.api_base_url,
-        api_enabled: configjson.api_enabled
-      });
-      apiClient.on('registered', (result) => console.log('Registered with gateway API:', result.providerId));
-      apiClient.on('error', (err) => console.log('API client error:', err.message));
-    }
-
-    async function startTunnel(){
-    //This will server over http as cloudflare tunnels will handle the upgrading properly!
-    console.log('Starting tunnel!')
-    const { url, connections, child, stop } = tunnel({ "--url": 'localhost:2097' });
-
-    // Wait for all 4 connections to be established
-    const conns = await Promise.all(connections);
-
-    // Show the connections
-    console.log("Connections Ready!", conns);
-
-    //Show the url
-    console.log("LINK:", await url);
-    config.domain = (await url).toString().replace(new RegExp('https://', 'g'), '');
-    const test = new Notification();
-    test.title = "CloudFlare Tunnel Connected";
-    test.body = "Cloudflare Tunnel has been connected your local express server is publicly accessible through it!";
-    test.show();
-    console.log('Your domain is:', config.domain);
-    console.log('homeDirectory', homeDirectory);
-    try {
-      fs.writeFile(path.join(homeDirectory, 'DBlockbuster', 'electrons-cloudflareTunnel.json'),
-        JSON.stringify({ domain: config.domain, publicPort: 443, localPort: 2097 }),
-        (err) => {
-          if (err) {
-            console.error('Error writing file:', err);
-          } else {
-            console.log('File written successfully!');
-          }
-        }
-      );
-    }catch(e){
-      console.log(e);
-    }
-
-    child.on("exit", (code) => {
-      console.log("tunnel process exited with code", code);
-      if (retriesTunnel < 5){
-        const test = new Notification();
-        test.title = "CloudFlare Tunnel Crashed";
-        test.body = "Dont worry! as you are reading this it is spinning up another connection for you! :)";
-        test.show();
-        console.log('Attempting to restart Tunnel!');
-        httpserver.close();
-        console.log('Stopped Http server connection!');
-        eventsWebsocket.close();
-        console.log('Stopped gateway websocket connectio!');
-        retriesTunnel = retriesTunnel+1;
-        startP2PService();
-      }else{
-        const test = new Notification();
-        test.title = "CloudFlare Tunnel Crashed";
-        test.body = "This is not spinning up another one after 5 failed attempts! Please manually start p2p service again in the tray icon menu! This is to ensure you dont get flagged from when the gateway server is down which causes you to get flagged by cloudflare for spinning up to many tunnels!";
-        test.show();
-        httpserver.close();
-        console.log('Stopped Http server connection!');
-        eventsWebsocket.close();
-        console.log('Stopped gateway websocket connectio!');
-        return;
-      }
-    });
-    }
-
-    if (relayMode === 'tunnel' || relayMode === 'auto') {
-      await startTunnel();
-    } else {
-      console.log('WebRTC relay mode selected, skipping Cloudflare tunnel');
-      config.domain = 'webrtc-relay';
-    }
-
-    const server = http.createServer(app);
-    server.listen(2097, function () {
-      console.log("Listening on port 2097");
-    });
-    httpserver = server;
-
-    if (apiClient && config.domain) {
-      const contentList = getDBr().prepare('SELECT Id,Type,Season,Episode,AmountOfFiles,Quality FROM Providable').all();
-      const iceMode = configjson.ice_mode || 'auto';
       await apiClient.register({
         username: configjson.providerUsername,
         domain: config.domain,
@@ -604,17 +460,6 @@ app.get('/api/v1/connections', function(req, res) {
   });
 });
 
-app.get('/', function(req, res) {
-  res.sendStatus(200);
-  return;
-});
-//BELOW IS ERROR HANDLING CODE
-////////////////////////////////////////////////////////////////////////////////
-async function cleanupAndExit(){
-  try{
-    if (connectionManager) connectionManager.destroy();
-    if (webrtcRelay) webrtcRelay.closeAll();
-    if (iceRegistry) iceRegistry.destroy();
     if (apiClient) await apiClient.disconnect();
   }catch(e){
     console.log(e);
