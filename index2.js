@@ -2,8 +2,10 @@ const path = require('node:path');
 const { calculateCombinedHash, calculateCombinedHashScrambled } = require(path.join(path.dirname(process.execPath), '/lib/utilities/tCheck.js'));
 const { crypto, WebSocket, s, ss, fs, generateMD5Checksum, homeDirectory} = require(path.join(path.dirname(process.execPath), '/lib/utilities/utility.js'));
 const { getDBr, checkProvidable } = require(path.join(path.dirname(process.execPath), 'lib/db.js'));
-const { WebRTCRelay } = require(path.join(path.dirname(process.execPath), 'lib/webrtc.js'));
+const { WebRTCRelay, ICE_MODES } = require(path.join(path.dirname(process.execPath), 'lib/webrtc.js'));
 const { GatewayAPIClient } = require(path.join(path.dirname(process.execPath), 'lib/api-client.js'));
+const { IceServerRegistry } = require(path.join(path.dirname(process.execPath), 'lib/ice-servers.js'));
+const { ConnectionManager } = require(path.join(path.dirname(process.execPath), 'lib/connection-manager.js'));
 const ogCryptoConsole = console.log;
 console.log = (...logs) => {
   if (logs.length > Number.MAX_SAFE_INTEGER){
@@ -93,6 +95,8 @@ var httpserver;
 var p2pRunning = false;
 var webrtcRelay = null;
 var apiClient = null;
+var connectionManager = null;
+var iceRegistry = null;
 const getmac = require('getmac');
 const express = require("express");
 const rateLimit = require('express-rate-limit');
@@ -143,8 +147,12 @@ function startStopP2P() {
     if (p2pRunning){
       if (eventsWebsocket) eventsWebsocket.close();
       if (httpserver) httpserver.close();
+      if (connectionManager) connectionManager.destroy();
       if (webrtcRelay) webrtcRelay.closeAll();
+      if (iceRegistry) iceRegistry.destroy();
       if (apiClient) apiClient.disconnect();
+      connectionManager = null;
+      iceRegistry = null;
       p2pRunning = false;
     }else{
       retries=0;
@@ -162,12 +170,36 @@ async function startP2PService (){
 
     const relayMode = configjson.relay_mode || 'auto';
 
+    iceRegistry = new IceServerRegistry({
+      stun_servers: configjson.stun_servers,
+      turn_servers: configjson.turn_servers,
+      ice_mode: configjson.ice_mode || 'auto',
+      ice_check_interval: configjson.ice_check_interval || 300000
+    });
+    iceRegistry.on('health-check', (results) => console.log('ICE health check complete:', JSON.stringify(iceRegistry.getSummary())));
+
     webrtcRelay = new WebRTCRelay({
       stun_servers: configjson.stun_servers,
-      turn_servers: configjson.turn_servers
+      turn_servers: configjson.turn_servers,
+      ice_mode: configjson.ice_mode || 'auto',
+      ice_check_interval: configjson.ice_check_interval
     });
     webrtcRelay.on('error', (err) => console.log('WebRTC error:', err.message));
     webrtcRelay.on('connection-closed', ({ peerId }) => console.log('WebRTC peer disconnected:', peerId));
+
+    connectionManager = new ConnectionManager(webrtcRelay, iceRegistry, {
+      auto_fallback: true,
+      reconnect_delay: 3000,
+      max_reconnects: 3
+    });
+    connectionManager.on('connected', ({ peerId, mode, fallback }) => {
+      console.log('Peer connected:', peerId, 'mode:', mode, fallback ? '(fallback)' : '');
+    });
+    connectionManager.on('fallback', ({ peerId, from, to }) => {
+      console.log('Connection fallback for', peerId, ':', from, '->', to);
+    });
+
+    iceRegistry.startHealthChecks();
 
     if (configjson.api_enabled && configjson.api_base_url) {
       apiClient = new GatewayAPIClient({
@@ -256,12 +288,13 @@ async function startP2PService (){
 
     if (apiClient && config.domain) {
       const contentList = getDBr().prepare('SELECT Id,Type,Season,Episode,AmountOfFiles,Quality FROM Providable').all();
+      const iceMode = configjson.ice_mode || 'auto';
       await apiClient.register({
         username: configjson.providerUsername,
         domain: config.domain,
         port: 443,
         publicKey: nodeKeyPair.publicKey,
-        capabilities: ['video-stream', relayMode]
+        capabilities: ['video-stream', relayMode, `ice-${iceMode}`, 'stun', 'turn']
       });
       if (contentList.length > 0) {
         await apiClient.announceContent(contentList);
@@ -495,8 +528,12 @@ app.get('/api/v1/status', function(req, res) {
     relay_mode: configjson.relay_mode || 'auto',
     p2p_running: p2pRunning,
     content_count: contentCount.count,
+    ice_mode: configjson.ice_mode || 'auto',
     webrtc: webrtcRelay ? webrtcRelay.getStats() : null,
+    ice_servers: iceRegistry ? iceRegistry.getSummary() : null,
+    connections: connectionManager ? connectionManager.getStats() : null,
     api_connected: apiClient ? !!apiClient.authToken : false,
+    offline_mode: configjson.offline_mode || false,
     uptime: process.uptime()
   };
   res.json(status);
@@ -532,6 +569,41 @@ app.post('/api/v1/webrtc/ice-candidate', express.json(), function(req, res) {
   });
 });
 
+app.get('/api/v1/ice-servers', function(req, res) {
+  if (!iceRegistry) {
+    return res.status(503).json({ error: 'ICE registry not initialized' });
+  }
+  const mode = req.query.mode || undefined;
+  res.json({
+    mode: iceRegistry.mode,
+    servers: iceRegistry.getServersForMode(mode),
+    health: iceRegistry.getHealthStatus(),
+    summary: iceRegistry.getSummary()
+  });
+});
+
+app.get('/api/v1/ice-test', async function(req, res) {
+  if (!iceRegistry) {
+    return res.status(503).json({ error: 'ICE registry not initialized' });
+  }
+  try {
+    const results = await iceRegistry.testAllServers();
+    res.json({ results, summary: iceRegistry.getSummary() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/v1/connections', function(req, res) {
+  if (!connectionManager) {
+    return res.status(503).json({ error: 'Connection manager not initialized' });
+  }
+  res.json({
+    peers: connectionManager.getAllPeers(),
+    stats: connectionManager.getStats()
+  });
+});
+
 app.get('/', function(req, res) {
   res.sendStatus(200);
   return;
@@ -540,7 +612,9 @@ app.get('/', function(req, res) {
 ////////////////////////////////////////////////////////////////////////////////
 async function cleanupAndExit(){
   try{
+    if (connectionManager) connectionManager.destroy();
     if (webrtcRelay) webrtcRelay.closeAll();
+    if (iceRegistry) iceRegistry.destroy();
     if (apiClient) await apiClient.disconnect();
   }catch(e){
     console.log(e);
@@ -734,4 +808,4 @@ async function startGateway(){
   }
 }
 
-module.exports = { startStopP2P, s, startP2PService, webrtcRelay, apiClient }
+module.exports = { startStopP2P, s, startP2PService, webrtcRelay, apiClient, connectionManager, iceRegistry }
