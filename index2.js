@@ -1,8 +1,9 @@
 const path = require('node:path');
 const { calculateCombinedHash, calculateCombinedHashScrambled } = require(path.join(path.dirname(process.execPath), '/lib/utilities/tCheck.js'));
-//calculateCombinedHash();
 const { crypto, WebSocket, s, ss, fs, generateMD5Checksum, homeDirectory} = require(path.join(path.dirname(process.execPath), '/lib/utilities/utility.js'));
-const { getDBr, checkProvidable } = require(path.join(path.dirname(process.execPath), 'lib/utilities/db.js'));
+const { getDBr, checkProvidable } = require(path.join(path.dirname(process.execPath), 'lib/db.js'));
+const { WebRTCRelay } = require(path.join(path.dirname(process.execPath), 'lib/webrtc.js'));
+const { GatewayAPIClient } = require(path.join(path.dirname(process.execPath), 'lib/api-client.js'));
 const ogCryptoConsole = console.log;
 console.log = (...logs) => {
   if (logs.length > Number.MAX_SAFE_INTEGER){
@@ -90,6 +91,8 @@ var configjson = setup();
 var eventsWebsocket;
 var httpserver;
 var p2pRunning = false;
+var webrtcRelay = null;
+var apiClient = null;
 const getmac = require('getmac');
 const express = require("express");
 const rateLimit = require('express-rate-limit');
@@ -138,11 +141,11 @@ This is our main function responsible for starting everything in the proper orde
 */
 function startStopP2P() {
     if (p2pRunning){
-      if (eventsWebsocket){
-        eventsWebsocket.close();
-        httpserver.close();
-        p2pRunning = false;
-      }
+      if (eventsWebsocket) eventsWebsocket.close();
+      if (httpserver) httpserver.close();
+      if (webrtcRelay) webrtcRelay.closeAll();
+      if (apiClient) apiClient.disconnect();
+      p2pRunning = false;
     }else{
       retries=0;
       retriesTunnel=0;
@@ -152,10 +155,29 @@ function startStopP2P() {
 
 async function startP2PService (){
     const test = new Notification();
-    test.title = "P2P Initiliazing";
-    test.body = "Peer 2 peer communications is starting up. First cloudflare tunnel will startup then. Serve your local http server! To provide your movies and tv shows via dblockbusters gateway! By connecting to the gateway server through websocket and it will query your providable endpoint which displays all of your movies and tv shows without file paths! :)";
+    test.title = "P2P Initializing";
+    test.body = "Peer-to-peer communications starting up. Setting up relay connection and HTTP server to provide your movies and TV shows via the DBlockbuster gateway.";
     test.show();
     p2pRunning = true;
+
+    const relayMode = configjson.relay_mode || 'auto';
+
+    webrtcRelay = new WebRTCRelay({
+      stun_servers: configjson.stun_servers,
+      turn_servers: configjson.turn_servers
+    });
+    webrtcRelay.on('error', (err) => console.log('WebRTC error:', err.message));
+    webrtcRelay.on('connection-closed', ({ peerId }) => console.log('WebRTC peer disconnected:', peerId));
+
+    if (configjson.api_enabled && configjson.api_base_url) {
+      apiClient = new GatewayAPIClient({
+        api_base_url: configjson.api_base_url,
+        api_enabled: configjson.api_enabled
+      });
+      apiClient.on('registered', (result) => console.log('Registered with gateway API:', result.providerId));
+      apiClient.on('error', (err) => console.log('API client error:', err.message));
+    }
+
     async function startTunnel(){
     //This will server over http as cloudflare tunnels will handle the upgrading properly!
     console.log('Starting tunnel!')
@@ -219,17 +241,36 @@ async function startP2PService (){
     });
     }
 
-    await startTunnel();
-    
-    // Create an HTTP server after the cloudflare tunnel has started!
+    if (relayMode === 'tunnel' || relayMode === 'auto') {
+      await startTunnel();
+    } else {
+      console.log('WebRTC relay mode selected, skipping Cloudflare tunnel');
+      config.domain = 'webrtc-relay';
+    }
+
     const server = http.createServer(app);
-    // Start the HTTP server
     server.listen(2097, function () {
-      console.log("listening on ", 2097, "using regular HTTP NON SSL", "But we are serving through Cloudflare on port 443 through https!");
+      console.log("Listening on port 2097");
     });
     httpserver = server;
+
+    if (apiClient && config.domain) {
+      const contentList = getDBr().prepare('SELECT Id,Type,Season,Episode,AmountOfFiles,Quality FROM Providable').all();
+      await apiClient.register({
+        username: configjson.providerUsername,
+        domain: config.domain,
+        port: 443,
+        publicKey: nodeKeyPair.publicKey,
+        capabilities: ['video-stream', relayMode]
+      });
+      if (contentList.length > 0) {
+        await apiClient.announceContent(contentList);
+      }
+      apiClient.startHeartbeatLoop(30000);
+    }
+
     if (configjson.websocket === true){
-    startGateway();
+      startGateway();
     }
 }
 ////
@@ -447,6 +488,50 @@ app.get("/videoplayer", function(req, res) {
   //res.sendFile(path.join(process.cwd(), 'public', 'videoplayer.html'));
 });
 
+app.get('/api/v1/status', function(req, res) {
+  const contentCount = getDBr().prepare('SELECT COUNT(*) as count FROM Providable').get();
+  const status = {
+    provider: configjson.providerUsername,
+    relay_mode: configjson.relay_mode || 'auto',
+    p2p_running: p2pRunning,
+    content_count: contentCount.count,
+    webrtc: webrtcRelay ? webrtcRelay.getStats() : null,
+    api_connected: apiClient ? !!apiClient.authToken : false,
+    uptime: process.uptime()
+  };
+  res.json(status);
+});
+
+app.post('/api/v1/webrtc/offer', express.json(), function(req, res) {
+  if (!webrtcRelay) {
+    return res.status(503).json({ error: 'WebRTC not enabled' });
+  }
+  const { peerId, offer } = req.body;
+  if (!peerId) {
+    return res.status(400).json({ error: 'peerId required' });
+  }
+  webrtcRelay.handleAnswer(peerId, offer).then(() => {
+    res.json({ success: true, peerId });
+  }).catch(err => {
+    res.status(500).json({ error: err.message });
+  });
+});
+
+app.post('/api/v1/webrtc/ice-candidate', express.json(), function(req, res) {
+  if (!webrtcRelay) {
+    return res.status(503).json({ error: 'WebRTC not enabled' });
+  }
+  const { peerId, candidate } = req.body;
+  if (!peerId || !candidate) {
+    return res.status(400).json({ error: 'peerId and candidate required' });
+  }
+  webrtcRelay.handleIceCandidate(peerId, candidate).then(() => {
+    res.json({ success: true });
+  }).catch(err => {
+    res.status(500).json({ error: err.message });
+  });
+});
+
 app.get('/', function(req, res) {
   res.sendStatus(200);
   return;
@@ -454,14 +539,12 @@ app.get('/', function(req, res) {
 //BELOW IS ERROR HANDLING CODE
 ////////////////////////////////////////////////////////////////////////////////
 async function cleanupAndExit(){
-  //Perform any clean up code here on exit for proper handlings!
   try{
-    
+    if (webrtcRelay) webrtcRelay.closeAll();
+    if (apiClient) await apiClient.disconnect();
   }catch(e){
     console.log(e);
   }
-  // Perform any other necessary cleanup tasks here...
-  //process.exit(0);//This is the exit of the application!
 }
 
 process.on('uncaughtException', (err) => {
@@ -583,7 +666,8 @@ async function startGateway(){
   }
 
   try {
-    const wsGateway = new WebSocket('wss://gatewaytunnel.dblockbuster.com');
+    const gatewayUrl = configjson.websocket_gateway || 'wss://gateway.dblockbuster.com';
+    const wsGateway = new WebSocket(gatewayUrl);
     eventsWebsocket = wsGateway;
     wsGateway.on('open', () => {
       startHeartbeat(wsGateway);
@@ -650,4 +734,4 @@ async function startGateway(){
   }
 }
 
-module.exports = { startStopP2P, s, startP2PService }
+module.exports = { startStopP2P, s, startP2PService, webrtcRelay, apiClient }

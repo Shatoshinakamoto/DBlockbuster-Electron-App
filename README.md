@@ -1,15 +1,55 @@
 # DBlockbuster Electron App
 
-A cross-platform Electron desktop application for providing movies and TV shows over a peer-to-peer network. Users drag and drop video files, associate them with TMDB metadata, and serve them publicly through Cloudflare Tunnels. The app connects to a DBlockbuster gateway server via WebSocket so the network can discover what each node provides.
+A cross-platform Electron desktop application for providing movies and TV shows over the DBlockbuster decentralized network. Providers drag and drop video files, associate them with TMDB metadata, and serve them to the network through configurable relay methods including Cloudflare Tunnels and WebRTC STUN/TURN servers.
+
+## Architecture
+
+DBlockbuster is a decentralized movie and TV show providing network. The system consists of three repositories:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    DBlockbuster Network                      │
+│                                                              │
+│  ┌──────────────┐    ┌──────────────┐    ┌───────────────┐  │
+│  │  Electron App │◄──►│   Gateway    │◄──►│  Relay Nodes  │  │
+│  │  (Provider)   │    │   Server     │    │               │  │
+│  │              │    │              │    │               │  │
+│  │  This repo   │    │  old-private │    │  old-private  │  │
+│  └──────┬───────┘    └──────┬───────┘    └───────┬───────┘  │
+│         │                   │                    │          │
+│         │            ┌──────┴───────┐            │          │
+│         │            │  Admin Panel │            │          │
+│         │            │  (Moderation)│            │          │
+│         │            └──────────────┘            │          │
+│         │                                        │          │
+│         └───────────┬────────────────────────────┘          │
+│                     │                                        │
+│              ┌──────┴───────┐                               │
+│              │   Security   │                               │
+│              │    Layer     │                               │
+│              │  (Tamper     │                               │
+│              │   Detection) │                               │
+│              └──────────────┘                               │
+└─────────────────────────────────────────────────────────────┘
+```
+
+| Repository | Visibility | Purpose |
+|---|---|---|
+| [DBlockbuster-Electron-App](https://github.com/shatoshinakamoto/dblockbuster-electron-app) | **Public** | Provider desktop app — this repo |
+| [dblockbuster-old-private](https://github.com/shatoshinakamoto/dblockbuster-old-private) | Private | Gateway server, relay nodes, admin/moderation panel |
+| [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) | Private | Tamper detection, Merkle hash verification, security modules |
 
 ## Features
 
 - **TMDB Integration** — Browse popular, top-rated, and newest movies and TV shows. Search by title and associate local video files with TMDB metadata.
 - **Drag-and-Drop Upload** — Drag video files onto the app to register them as providable content.
-- **P2P Video Serving** — An embedded Express server streams video files with range-request support. A Cloudflare Tunnel gives each node a public URL.
-- **Gateway Connection** — Authenticates with the DBlockbuster gateway using RSA key pairs and JWT challenge-response, then announces providable content over WebSocket.
+- **P2P Video Serving** — An embedded Express server streams video files with range-request support.
+- **Multiple Relay Modes** — Connect via Cloudflare Tunnels, WebRTC with STUN/TURN servers (no port forwarding needed), or both.
+- **HTTP API** — REST API client for gateway communication alongside WebSocket.
+- **Gateway Connection** — Authenticates with the DBlockbuster gateway using RSA key pairs and JWT challenge-response, then announces providable content.
 - **Local SQLite Database** — Tracks all registered movies and TV episodes in `~/DBlockbuster/ElectronApp/database.sqlite3`.
 - **System Tray** — Minimises to the system tray so the provider keeps running in the background.
+- **Tamper Detection** — Verifies file integrity using Merkle hash verification from [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security).
 
 ## Prerequisites
 
@@ -25,15 +65,41 @@ cd dblockbuster-electron-app
 npm install
 ```
 
-Download [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) for your platform and place the binary in `cloudflared/bin/` (`cloudflared/bin/cloudflared` on Linux/macOS, `cloudflared/bin/cloudflared.exe` on Windows).
+If using Cloudflare Tunnel relay mode, download [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) for your platform and place the binary in `cloudflared/bin/`.
 
-On first launch the app copies `config.json` to `~/DBlockbuster/ElectronApp/config.json`. Edit that file and set your TMDB API token:
+On first launch the app copies `config.json` to `~/DBlockbuster/ElectronApp/config.json`. Edit that file to configure your setup.
+
+## Configuration
 
 ```json
 {
-  "tmdbApiToken": "YOUR_TMDB_BEARER_TOKEN"
+  "debug": false,
+  "providerUsername": "Provider",
+  "websocket": false,
+  "websocket_gateway": "wss://gateway.dblockbuster.com",
+  "tmdbApiToken": "YOUR_TMDB_API_TOKEN_HERE",
+  "maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops": 20,
+  "relay_mode": "auto",
+  "stun_servers": [
+    "stun:stun.l.google.com:19302",
+    "stun:stun1.l.google.com:19302"
+  ],
+  "turn_servers": [],
+  "api_base_url": "",
+  "api_enabled": true
 }
 ```
+
+| Option | Description |
+|---|---|
+| `tmdbApiToken` | Your TMDB API Bearer token |
+| `websocket` | Enable WebSocket connection to gateway |
+| `websocket_gateway` | Gateway WebSocket URL |
+| `relay_mode` | `"auto"` (try WebRTC then tunnel), `"webrtc"` (STUN/TURN only), or `"tunnel"` (Cloudflare only) |
+| `stun_servers` | List of STUN server URLs for WebRTC NAT traversal |
+| `turn_servers` | List of TURN server configs `[{ "url": "...", "username": "...", "credential": "..." }]` |
+| `api_base_url` | Gateway HTTP API base URL (empty to disable) |
+| `api_enabled` | Enable HTTP API client alongside WebSocket |
 
 ## Usage
 
@@ -44,19 +110,37 @@ npm start
 1. Accept the EULA on first launch.
 2. Browse or search for a movie/TV show in the app.
 3. Click a title to open the Upload tab, then drag and drop the video file.
-4. The app starts an Express server on port 2097 and opens a Cloudflare Tunnel to make it publicly reachable.
+4. The app starts an Express server on port 2097 and establishes the relay connection.
 5. Connect to the gateway to announce your content to the DBlockbuster network.
 
-### Video Endpoints
+### Provider API Endpoints
 
-Once the tunnel is running, the app exposes two endpoints:
+The app exposes these local HTTP endpoints:
 
-| Endpoint | Description |
-|---|---|
-| `/videoplayer?tmdbId=&type=movie\|tv&quality=hd\|cam\|sd&fileIndex=0` | HTML video player |
-| `/video?tmdbId=&type=movie\|tv&quality=hd\|cam\|sd&fileIndex=0` | Raw video stream (supports `Range` headers) |
+| Endpoint | Method | Description |
+|---|---|---|
+| `/` | GET | Health check |
+| `/providable` | GET | List all providable content |
+| `/video?tmdbId=&type=&quality=` | GET | Raw video stream (supports `Range` headers) |
+| `/videoplayer?tmdbId=&type=&quality=` | GET | HTML video player |
+| `/api/v1/status` | GET | Provider status and stats |
+| `/api/v1/webrtc/offer` | POST | WebRTC signaling offer |
+| `/api/v1/webrtc/ice-candidate` | POST | WebRTC ICE candidate exchange |
 
-For TV shows, add `&season=` and `&episode=` query parameters.
+For TV shows, add `&season=` and `&episode=` query parameters to video endpoints.
+
+### Gateway HTTP API
+
+When `api_base_url` is configured, the app communicates with the gateway via REST:
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/v1/providers/register` | POST | Register as a content provider |
+| `/api/v1/providers/content` | POST | Announce providable content |
+| `/api/v1/providers/heartbeat` | POST | Keep-alive heartbeat |
+| `/api/v1/providers/disconnect` | POST | Graceful disconnect |
+| `/api/v1/network/status` | GET | Network status overview |
+| `/api/v1/network/providers` | GET | Search for content providers |
 
 ## Building
 
@@ -70,13 +154,24 @@ Supported targets: Windows (NSIS), macOS (DMG), Linux (AppImage).
 ## Project Structure
 
 ```
-index.js          — Electron main process (window, IPC, TMDB lookups)
-index2.js         — P2P service (Express server, Cloudflare tunnel, gateway WebSocket)
-preload.js        — Context bridge for the renderer
-gui/              — Frontend HTML, CSS, and scripts
-lib/              — Database helpers, utilities, sanitisers, status display
-cloudflared/      — Bundled Cloudflare tunnel wrapper for Electron
-build/            — App icons and installer assets
+index.js              — Electron main process (window, IPC, TMDB lookups)
+index2.js             — P2P service (Express server, relay, gateway WebSocket)
+preload.js            — Context bridge for the renderer
+config.json           — Default configuration
+gui/                  — Frontend HTML, CSS, and scripts
+lib/
+  api-client.js       — Gateway HTTP API client
+  db.js               — SQLite database helpers
+  status.js           — Status display for renderer
+  utils.js            — GUI utility functions
+  webrtc.js           — WebRTC STUN/TURN relay module
+  utilities/
+    sanitizers.js     — Input sanitisation functions
+    s.js              — Security environment setup
+    tCheck.js         — Tamper detection (Merkle hash verification)
+    utility.js        — Crypto, WebSocket, and helper utilities
+cloudflared/          — Bundled Cloudflare tunnel wrapper for Electron
+build/                — App icons and installer assets
 ```
 
 ## Credits
@@ -89,10 +184,10 @@ build/            — App icons and installer assets
 
 ## Related Repositories
 
-- [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) — Security and gateway components
-- [dblockbuster-old-private](https://github.com/shatoshinakamoto/dblockbuster-old-private) — Legacy DBlockbuster codebase
-- [streampal](https://github.com/shatoshinakamoto/streampal) — StreamPal movie streaming website
+- [dblockbuster-old-private](https://github.com/shatoshinakamoto/dblockbuster-old-private) — Gateway server, relay nodes, and admin/moderation panel
+- [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) — Security layer: tamper detection and Merkle hash verification
+- [StreamPal](https://github.com/shatoshinakamoto/streampal) — StreamPal movie streaming website (consumer-facing frontend)
 
 ## License
 
-[MIT](LICENSE)
+[GPL-3.0](LICENSE)

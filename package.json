@@ -5,7 +5,11 @@
   "main": "index.js",
   "author": "Shatoshinakamoto",
   "homepage": "https://github.com/shatoshinakamoto/dblockbuster-electron-app",
-  "license": "MIT",
+  "license": "GPL-3.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shatoshinakamoto/dblockbuster-electron-app"
+  },
   "dependencies": {
     "axios": "^1.6.5",
     "better-sqlite3": "^11.0.0",
