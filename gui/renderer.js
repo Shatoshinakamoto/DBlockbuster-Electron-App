@@ -1,2 +1,1 @@
-//window.onload = async function() {
-//}
+// Renderer process entry point

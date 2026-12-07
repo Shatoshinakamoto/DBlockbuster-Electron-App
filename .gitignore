@@ -1,0 +1,22 @@
+node_modules/
+dist/
+build/output/
+database.sqlite3
+*.sqlite3-journal
+
+# Cloudflared binary (download per platform)
+cloudflared/bin/
+cloudflared/cloudflared
+cloudflared/cloudflared.exe
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Environment
+.env
+*.log

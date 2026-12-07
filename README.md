@@ -1,48 +1,98 @@
-# DBlockbuster-Electron-App
-- This is a Electron Application Which utilizes a local Sqlite DB stored under your home folder in a directory such as DBlockbuster/ElectronApp/database.sqlite3 to store paths of your movies when you drag and drop them into it
-- Serves them publicly over a /video and /videoplayer endpoint with a randomly generated subdomain from try.cloudflare.com
-- Connects to DBlockbuster's gateway server so it can build a database of what you are providing
+# DBlockbuster Electron App
 
+A cross-platform Electron desktop application for providing movies and TV shows over a peer-to-peer network. Users drag and drop video files, associate them with TMDB metadata, and serve them publicly through Cloudflare Tunnels. The app connects to a DBlockbuster gateway server via WebSocket so the network can discover what each node provides.
 
-# The videoplayer endpoint has request query parameters as such!
-- ?tmdbId={id} This is the movie or tv show id that tmdb created for it!
-- &type={movie|tv} is it a movie or tv show your looking to play!
-- &quality={hd|cam|sd} what quality you want!
-- &fileIndex={number} what index starting from 0 if providing more then one file for this movie or tv show this will be how you get that file!
-- &season={number} if its tv show you can specify season
-- &episode={number} if its tv show you can specify episode to look for to play!
+## Features
 
-# The video endpoint has the same request query parameters
-- but you need to request this endpoint with headers that include range basically use this endpoint for if you have a website that has a video element in it then you would set its src to this video endpoint using the proper query parameters for that specific film!
+- **TMDB Integration** — Browse popular, top-rated, and newest movies and TV shows. Search by title and associate local video files with TMDB metadata.
+- **Drag-and-Drop Upload** — Drag video files onto the app to register them as providable content.
+- **P2P Video Serving** — An embedded Express server streams video files with range-request support. A Cloudflare Tunnel gives each node a public URL.
+- **Gateway Connection** — Authenticates with the DBlockbuster gateway using RSA key pairs and JWT challenge-response, then announces providable content over WebSocket.
+- **Local SQLite Database** — Tracks all registered movies and TV episodes in `~/DBlockbuster/ElectronApp/database.sqlite3`.
+- **System Tray** — Minimises to the system tray so the provider keeps running in the background.
 
-# How it serves files publicly
-![Untitled-2024-02-02-2241-Cropped](https://github.com/john1234brown/DBlockbuster-Electron-App/assets/8825800/0146e6af-9d26-41de-ab42-aa60da75c79e)
+## Prerequisites
 
-# Screenshots
+- [Node.js](https://nodejs.org/) v18+
+- [npm](https://www.npmjs.com/)
+- A [TMDB API](https://www.themoviedb.org/settings/api) Bearer token
 
-# Gifs
+## Setup
 
+```bash
+git clone https://github.com/shatoshinakamoto/dblockbuster-electron-app.git
+cd dblockbuster-electron-app
+npm install
+```
 
-# Credits
+Download [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) for your platform and place the binary in `cloudflared/bin/` (`cloudflared/bin/cloudflared` on Linux/macOS, `cloudflared/bin/cloudflared.exe` on Windows).
 
-### This utilizes a custom made version of cloudflared node module to be compatabile with electron applications!
-- The original cloudflared node module that was modified can be found here!
-https://github.com/JacobLinCool/node-cloudflared
-- Which now he has responded and released the fix to it where you can specify the binary location utilizing process.env.CLOUDFLARED_BIN variable to Override the binary path location so you can still use his module now in electron apps please feel free to donate to him as well!
+On first launch the app copies `config.json` to `~/DBlockbuster/ElectronApp/config.json`. Edit that file and set your TMDB API token:
 
-### Vampeyer
-- He helped me make streampal will teaching me the basics of htmls and css without that I wouldn't have any graphical application to work with electron at all!
-- His github can be found here https://github.com/vampeyer/
+```json
+{
+  "tmdbApiToken": "YOUR_TMDB_BEARER_TOKEN"
+}
+```
 
-### NullPixels
-- He originally got me a computer years ago and got me into programming without him i wouldn't be here today!
-- HIs github can be found here https://github.com/nullpixels
+## Usage
 
-### TMDB
-- This uses TMDB api to display movies and tvshows inside the electron application https://www.themoviedb.org/?language=en-US
-### Electron Builder
-- This uses electron builder by https://github.com/electron-userland/electron-builder to build the executable runnable application please feel free to donate to them as well!
-### Electron
-- This uses electron which is free and open source project please feel free to donate to them as well!
-### NodeJs
-- This application is made in NodeJs
+```bash
+npm start
+```
+
+1. Accept the EULA on first launch.
+2. Browse or search for a movie/TV show in the app.
+3. Click a title to open the Upload tab, then drag and drop the video file.
+4. The app starts an Express server on port 2097 and opens a Cloudflare Tunnel to make it publicly reachable.
+5. Connect to the gateway to announce your content to the DBlockbuster network.
+
+### Video Endpoints
+
+Once the tunnel is running, the app exposes two endpoints:
+
+| Endpoint | Description |
+|---|---|
+| `/videoplayer?tmdbId=&type=movie\|tv&quality=hd\|cam\|sd&fileIndex=0` | HTML video player |
+| `/video?tmdbId=&type=movie\|tv&quality=hd\|cam\|sd&fileIndex=0` | Raw video stream (supports `Range` headers) |
+
+For TV shows, add `&season=` and `&episode=` query parameters.
+
+## Building
+
+```bash
+npm run pack    # unpacked build
+npm run dist    # distributable installer
+```
+
+Supported targets: Windows (NSIS), macOS (DMG), Linux (AppImage).
+
+## Project Structure
+
+```
+index.js          — Electron main process (window, IPC, TMDB lookups)
+index2.js         — P2P service (Express server, Cloudflare tunnel, gateway WebSocket)
+preload.js        — Context bridge for the renderer
+gui/              — Frontend HTML, CSS, and scripts
+lib/              — Database helpers, utilities, sanitisers, status display
+cloudflared/      — Bundled Cloudflare tunnel wrapper for Electron
+build/            — App icons and installer assets
+```
+
+## Credits
+
+- **Cloudflared Node Module** — Based on [JacobLinCool/node-cloudflared](https://github.com/JacobLinCool/node-cloudflared), modified for Electron compatibility.
+- **Vampeyer** — Helped build the StreamPal UI that this app's frontend is based on. [GitHub](https://github.com/vampeyer/)
+- **NullPixels** — [GitHub](https://github.com/nullpixels)
+- **TMDB** — Movie and TV metadata from [The Movie Database](https://www.themoviedb.org/).
+- **Electron Builder** — [electron-userland/electron-builder](https://github.com/electron-userland/electron-builder)
+
+## Related Repositories
+
+- [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) — Security and gateway components
+- [dblockbuster-old-private](https://github.com/shatoshinakamoto/dblockbuster-old-private) — Legacy DBlockbuster codebase
+- [streampal](https://github.com/shatoshinakamoto/streampal) — StreamPal movie streaming website
+
+## License
+
+[MIT](LICENSE)

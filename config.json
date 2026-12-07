@@ -1,8 +1,9 @@
 {
-  "debug": true,
-  "providerUsername": "Theres-No-Way-Back-Now",
+  "debug": false,
+  "providerUsername": "Provider",
   "websocket": false,
-  "websocket_gateway": "ws://localhost:8443",
+  "websocket_gateway": "wss://gatewaytunnel.dblockbuster.com",
+  "tmdbApiToken": "YOUR_TMDB_API_TOKEN_HERE",
   "maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops": 20
 }
  

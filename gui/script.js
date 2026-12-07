@@ -238,7 +238,7 @@ function updateSearchContainerbyPage(n) {
     fetch(`https://api.themoviedb.org/3/search/multi?query=${query}&language=en-US&page=${parseInt(n)}&append_to_response=external_ids`, {
       method: 'GET',
       headers: {
-        'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+        'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
         'content-type': 'application/json;charset=utf-8'
       }
     }).then((response) => response.json())
@@ -310,7 +310,7 @@ function updateSearchContainerbySearch() {
     fetch(`https://api.themoviedb.org/3/search/multi?query=${query}&language=en-US&append_to_response=external_ids`, {
       method: 'GET',
       headers: {
-        'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+        'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
         'content-type': 'application/json;charset=utf-8'
       }
     }).then((response) => response.json())
@@ -434,7 +434,7 @@ function updateTvContainer() {
     fetch(`https://api.themoviedb.org/3/tv/${id}?language=en-US&append_to_response=external_ids`, {
       method: 'GET',
       headers: {
-        'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+        'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
         'content-type': 'application/json;charset=utf-8'
       }
     }).then((response) => response.json())
@@ -457,7 +457,7 @@ function updateTvContainer() {
     fetch(`https://api.themoviedb.org/3/tv/${id}?language=en-US&append_to_response=external_ids`, {
       method: 'GET',
       headers: {
-        'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+        'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
         'content-type': 'application/json;charset=utf-8'
       }
     }).then((response) => response.json()).then((data) => {
@@ -568,7 +568,7 @@ function getTvExternalIds(id) {
   fetch(`https://api.themoviedb.org/3/tv/${id}/external_ids`, {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -686,7 +686,7 @@ function cardclicked(id, name, type) {
       fetch(`https://api.themoviedb.org/3/tv/${id}?language=en-US&append_to_response=external_ids`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -735,7 +735,7 @@ async function updateRecommendedAndSimilar() {
         fetch(`https://api.themoviedb.org/3/tv/${Id}/recommendations?language=en-US&page=1`, {
           method: 'GET',
           headers: {
-            'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+            'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
             'content-type': 'application/json;charset=utf-8'
           }
         }).then((response) => response.json())
@@ -751,7 +751,7 @@ async function updateRecommendedAndSimilar() {
         fetch(`https://api.themoviedb.org/3/tv/${Id}/similar?language=en-US&page=1`, {
           method: 'GET',
           headers: {
-            'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+            'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
             'content-type': 'application/json;charset=utf-8'
           }
         }).then((response) => response.json())
@@ -769,7 +769,7 @@ async function updateRecommendedAndSimilar() {
         fetch(`https://api.themoviedb.org/3/movie/${Id}/recommendations?language=en-US&page=1`, {
           method: 'GET',
           headers: {
-            'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+            'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
             'content-type': 'application/json;charset=utf-8'
           }
         }).then((response) => response.json())
@@ -784,7 +784,7 @@ async function updateRecommendedAndSimilar() {
         fetch(`https://api.themoviedb.org/3/movie/${Id}/similar?language=en-US&page=1`, {
           method: 'GET',
           headers: {
-            'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+            'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
             'content-type': 'application/json;charset=utf-8'
           }
         }).then((response) => response.json())
@@ -808,7 +808,7 @@ async function tvaddbyPage(n, p) {
       fetch(`https://api.themoviedb.org/3/discover/tv?language=en-US&sort_by=popularity.asc&page=${(p + 1)}&with_original_language=en&vote_count.gte=1000&vote_average.gte=8&watch_region=US&region=US`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -844,7 +844,7 @@ async function tvaddbyPage(n, p) {
       fetch(`https://api.themoviedb.org/3/trending/tv/week?page=${(p + 1)}`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -880,7 +880,7 @@ async function tvaddbyPage(n, p) {
       fetch(`https://api.themoviedb.org/3/discover/tv?language=en-US&sort_by=popularity.desc&page=${(p + 1)}&with_original_language=en`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -912,7 +912,7 @@ async function tvaddbyPage(n, p) {
       fetch(`https://api.themoviedb.org/3/discover/movie?language=en-US&sort_by=popularity.desc&page=${(p + 1)}&with_original_language=en&vote_count.gte=10000&vote_average.gte=7&watch_region=US&region=US`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -950,7 +950,7 @@ async function tvaddbyPage(n, p) {
       fetch(`https://api.themoviedb.org/3/movie/popular?language=en-US&sort_by=popularity.asc&page=${(p + 1)}&with_original_language=en`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -984,7 +984,7 @@ async function tvaddbyPage(n, p) {
       fetch(`https://api.themoviedb.org/3/discover/movie?language=en-US&region=US%7CUK&sort_by=release_date.desc&page=${(p + 1)}&primary_release_year=2023%7C2022&watch_region=US%7CUK&with_original_language=en&with_release_type=3&primary_release_date.lte=${TodaysDate.toISOString().split("T")[0]}`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -1035,7 +1035,7 @@ async function tvaddbyPage(n, p) {
             fetch(`https://api.themoviedb.org/3/tv/${Id}/recommendations?language=en-US&page=${(p + 1)}`, {
               method: 'GET',
               headers: {
-                'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+                'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
                 'content-type': 'application/json;charset=utf-8'
               }
             }).then((response) => response.json())
@@ -1073,7 +1073,7 @@ async function tvaddbyPage(n, p) {
             fetch(`https://api.themoviedb.org/3/movie/${Id}/recommendations?language=en-US&page=${(p + 1)}`, {
               method: 'GET',
               headers: {
-                'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+                'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
                 'content-type': 'application/json;charset=utf-8'
               }
             }).then((response) => response.json())
@@ -1119,7 +1119,7 @@ async function tvaddbyPage(n, p) {
             fetch(`https://api.themoviedb.org/3/tv/${Id}/similar?language=en-US&page=${(p + 1)}`, {
               method: 'GET',
               headers: {
-                'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+                'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
                 'content-type': 'application/json;charset=utf-8'
               }
             }).then((response) => response.json())
@@ -1157,7 +1157,7 @@ async function tvaddbyPage(n, p) {
             fetch(`https://api.themoviedb.org/3/movie/${Id}/similar?language=en-US&page=${(p + 1)}`, {
               method: 'GET',
               headers: {
-                'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+                'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
                 'content-type': 'application/json;charset=utf-8'
               }
             }).then((response) => response.json())
@@ -1198,7 +1198,7 @@ async function tvaddbyPage(n, p) {
       fetch(`https://api.themoviedb.org/3/discover/movie?language=en-US&sort_by=popularity.desc&page=${(p + 1)}&include_null_first_air_dates=false&with_keywords=302399%7C54169%7C10776%7C171235%7C241040%7C8224%7C258212%7C195631%7C243617%7C171401%7C195632%7C245911`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -1272,7 +1272,7 @@ async function tvshowAll(n, cb) {
       fetch(`https://api.themoviedb.org/3/discover/tv?language=en-US&sort_by=popularity.asc&page=1&with_original_language=en&vote_count.gte=1000&vote_average.gte=8&watch_region=US&region=US`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -1293,7 +1293,7 @@ async function tvshowAll(n, cb) {
       fetch(`https://api.themoviedb.org/3/trending/tv/week?page=1`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -1312,7 +1312,7 @@ async function tvshowAll(n, cb) {
       fetch(`https://api.themoviedb.org/3/discover/tv?language=en-US&sort_by=popularity.desc&page=1&with_original_language=en`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -1332,7 +1332,7 @@ async function tvshowAll(n, cb) {
       fetch('https://api.themoviedb.org/3/discover/movie?language=en-US&sort_by=popularity.desc&page=1&with_original_language=en&vote_count.gte=10000&vote_average.gte=7&watch_region=US&region=US', {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -1350,7 +1350,7 @@ async function tvshowAll(n, cb) {
       fetch('https://api.themoviedb.org/3/movie/popular?language=en-US&sort_by=popularity.asc&page=1&with_original_language=en', {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -1370,7 +1370,7 @@ async function tvshowAll(n, cb) {
       fetch(`https://api.themoviedb.org/3/discover/movie?language=en-US&region=US%7CUK&sort_by=release_date.desc&page=1&primary_release_year=2023%7C2022&watch_region=US%7CUK&with_original_language=en&with_release_type=3&primary_release_date.lte=${TodaysDate.toISOString().split("T")[0]}`, {
         method: 'GET',
         headers: {
-          'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+          'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
           'content-type': 'application/json;charset=utf-8'
         }
       }).then((response) => response.json())
@@ -1393,7 +1393,7 @@ async function tvshowAll(n, cb) {
         fetch('https://api.themoviedb.org/3/discover/tv?language=en-US&sort_by=popularity.asc&page=1&with_original_language=en&vote_count.gte=1000&vote_average.gte=8&watch_region=US&region=US', {
           method: 'GET',
           headers: {
-            'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+            'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
             'content-type': 'application/json;charset=utf-8'
           }
         }).then((response) => response.json())
@@ -1435,7 +1435,7 @@ async function tvshowAll(n, cb) {
         fetch('https://api.themoviedb.org/3/trending/tv/week', {
           method: 'GET',
           headers: {
-            'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+            'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
             'content-type': 'application/json;charset=utf-8'
           }
         }).then((response) => response.json())
@@ -1477,7 +1477,7 @@ async function tvshowAll(n, cb) {
         fetch('https://api.themoviedb.org/3/discover/tv?language=en-US&sort_by=popularity.desc&page=1&with_original_language=en', {
           method: 'GET',
           headers: {
-            'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+            'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
             'content-type': 'application/json;charset=utf-8'
           }
         }).then((response) => response.json())
@@ -1517,7 +1517,7 @@ async function tvshowAll(n, cb) {
         fetch('https://api.themoviedb.org/3/discover/movie?language=en-US&sort_by=popularity.desc&page=1&with_original_language=en&vote_count.gte=10000&vote_average.gte=7&watch_region=US&region=US', {
           method: 'GET',
           headers: {
-            'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+            'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
             'content-type': 'application/json;charset=utf-8'
           }
         }).then((response) => response.json())
@@ -1562,7 +1562,7 @@ async function tvshowAll(n, cb) {
         fetch('https://api.themoviedb.org/3/movie/popular?language=en-US&sort_by=popularity.asc&page=1&with_original_language=en', {
           method: 'GET',
           headers: {
-            'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+            'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
             'content-type': 'application/json;charset=utf-8'
           }
         }).then((response) => response.json())
@@ -1603,7 +1603,7 @@ async function tvshowAll(n, cb) {
         fetch(`https://api.themoviedb.org/3/discover/movie?language=en-US&region=US%7CUK&sort_by=release_date.desc&page=1&primary_release_year=2023%7C2022&watch_region=US%7CUK&with_original_language=en&with_release_type=3&primary_release_date.lte=${TodaysDate.toISOString().split("T")[0]}`, {
           method: 'GET',
           headers: {
-            'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+            'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
             'content-type': 'application/json;charset=utf-8'
           }
         }).then((response) => response.json())
@@ -1738,7 +1738,7 @@ async function movieinitexample() {
   fetch('https://api.themoviedb.org/3/discover/movie?language=en-US&sort_by=popularity.desc&page=1&with_original_language=en&vote_count.gte=10000&vote_average.gte=7&watch_region=US&region=US', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -1774,7 +1774,7 @@ async function movieinitexample() {
   fetch('https://api.themoviedb.org/3/discover/movie?language=en-US&region=US%7CUK&sort_by=release_date.desc&page=1&primary_release_year=2023%7C2022&watch_region=US%7CUK&with_original_language=en&with_release_type=3&primary_release_date.lte=2023-02-14', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -1818,7 +1818,7 @@ async function movieinitexample() {
   fetch('https://api.themoviedb.org/3/movie/popular?language=en-US&sort_by=popularity.asc&page=1&with_original_language=en', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -1854,7 +1854,7 @@ async function tvshowinitexample() {
   fetch('https://api.themoviedb.org/3/discover/tv?language=en-US&sort_by=popularity.asc&page=1&with_original_language=en&vote_count.gte=1000&vote_average.gte=8&watch_region=US&region=US', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -1890,7 +1890,7 @@ async function tvshowinitexample() {
   fetch('https://api.themoviedb.org/3/trending/tv/week', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -1943,7 +1943,7 @@ async function tvshowinitexample() {
   fetch('https://api.themoviedb.org/3/discover/tv?language=en-US&sort_by=popularity.desc&page=1&with_original_language=en', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -1978,7 +1978,7 @@ async function movieinitstonerexample() {
   fetch('https://api.themoviedb.org/3/discover/movie?language=en-US&sort_by=popularity.desc&page=1&include_null_first_air_dates=false&with_keywords=302399%7C54169%7C10776%7C171235%7C241040%7C8224%7C258212%7C195631%7C243617%7C171401%7C195632%7C245911', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -1992,7 +1992,7 @@ async function movieinitstonerexample() {
   fetch('https://api.themoviedb.org/3/genre/movie/list', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -2007,7 +2007,7 @@ async function tvshowinitstonerexample() {
   fetch('https://api.themoviedb.org/3/discover/tv?language=en-US&sort_by=popularity.desc&page=1&include_null_first_air_dates=false&with_keywords=302399%7C54169%7C10776%7C171235%7C241040%7C8224%7C258212%7C195631%7C243617%7C171401%7C195632%7C245911', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -2042,7 +2042,7 @@ async function tvshowinitstonerexample() {
   fetch('https://api.themoviedb.org/3/discover/tv?language=en-US&sort_by=popularity.desc&page=2&include_null_first_air_dates=false&with_keywords=302399%7C54169%7C10776%7C171235%7C241040%7C8224%7C258212%7C195631%7C243617%7C171401%7C195632%7C245911', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -2079,7 +2079,7 @@ async function tvshowinitstonerexample() {
   fetch('https://api.themoviedb.org/3/genre/tv/list', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
@@ -2098,7 +2098,7 @@ async function tvshowinitstonerexample() {
   /*fetch('https://api.themoviedb.org/3/tv/37854', {
     method: 'GET',
     headers: {
-      'authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA',
+      'authorization': 'Bearer ' + window.electronAPI.config.tmdbApiToken,
       'content-type': 'application/json;charset=utf-8'
     }
   }).then((response) => response.json())
