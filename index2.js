@@ -6,6 +6,7 @@ const { WebRTCRelay, ICE_MODES } = require(path.join(path.dirname(process.execPa
 const { GatewayAPIClient } = require(path.join(path.dirname(process.execPath), 'lib/api-client.js'));
 const { IceServerRegistry } = require(path.join(path.dirname(process.execPath), 'lib/ice-servers.js'));
 const { ConnectionManager } = require(path.join(path.dirname(process.execPath), 'lib/connection-manager.js'));
+const { ContentServer } = require(path.join(path.dirname(process.execPath), 'lib/content-server.js'));
 const ogCryptoConsole = console.log;
 console.log = (...logs) => {
   if (logs.length > Number.MAX_SAFE_INTEGER){
@@ -97,6 +98,7 @@ var webrtcRelay = null;
 var apiClient = null;
 var connectionManager = null;
 var iceRegistry = null;
+var contentServer = null;
       p2pRunning = false;
     }else{
       retries=0;
@@ -141,6 +143,23 @@ async function startP2PService (){
     });
     connectionManager.on('fallback', ({ peerId, from, to }) => {
       console.log('Connection fallback for', peerId, ':', from, '->', to);
+    });
+
+    contentServer = new ContentServer({
+      contentDir: path.join(path.dirname(process.execPath), 'content'),
+      chunkSize: 64 * 1024,
+      maxConcurrentStreams: 10
+    });
+    const scannedCount = contentServer.scanContent();
+    console.log('Content scanned:', scannedCount, 'files available for P2P streaming');
+    contentServer.on('stream-started', ({ streamId, contentKey, size }) => {
+      console.log('Stream started:', streamId, contentKey, 'size:', size);
+    });
+    contentServer.on('stream-complete', ({ streamId, bytesSent }) => {
+      console.log('Stream complete:', streamId, 'sent:', bytesSent, 'bytes');
+    });
+    contentServer.on('stream-error', ({ streamId, error }) => {
+      console.log('Stream error:', streamId, error);
     });
 
     iceRegistry.startHealthChecks();
@@ -390,6 +409,7 @@ app.get('/api/v1/status', function(req, res) {
     connections: connectionManager ? connectionManager.getStats() : null,
     api_connected: apiClient ? !!apiClient.authToken : false,
     offline_mode: configjson.offline_mode || false,
+    content_server: contentServer ? { files: contentServer.getContentList().length, activeStreams: contentServer.getActiveStreams().length } : null,
     uptime: process.uptime()
   };
   res.json(status);
@@ -460,6 +480,32 @@ app.get('/api/v1/connections', function(req, res) {
   });
 });
 
+app.get('/api/v1/content', function(req, res) {
+  if (!contentServer) {
+    return res.status(503).json({ error: 'Content server not initialized' });
+  }
+  res.json({
+    content: contentServer.getContentList(),
+    activeStreams: contentServer.getActiveStreams()
+  });
+});
+
+app.post('/api/v1/content/rescan', express.json(), function(req, res) {
+  if (!contentServer) {
+    return res.status(503).json({ error: 'Content server not initialized' });
+  }
+  const count = contentServer.scanContent();
+  res.json({ scanned: count, content: contentServer.getContentList() });
+});
+
+app.get('/api/v1/streams', function(req, res) {
+  if (!contentServer) {
+    return res.status(503).json({ error: 'Content server not initialized' });
+  }
+  res.json({ streams: contentServer.getActiveStreams() });
+});
+
+    if (contentServer) contentServer.destroy();
     if (apiClient) await apiClient.disconnect();
   }catch(e){
     console.log(e);
