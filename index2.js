@@ -7,6 +7,17 @@ const { GatewayAPIClient } = require(path.join(path.dirname(process.execPath), '
 const { IceServerRegistry } = require(path.join(path.dirname(process.execPath), 'lib/ice-servers.js'));
 const { ConnectionManager } = require(path.join(path.dirname(process.execPath), 'lib/connection-manager.js'));
 const { ContentServer } = require(path.join(path.dirname(process.execPath), 'lib/content-server.js'));
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const getmac = require('getmac');
+const { isEqual } = require('lodash');
+const app = express();
+
+var retries = 0;
+var retriesTunnel = 0;
+var contentList = [];
+var iceMode = 'auto';
+
 const ogCryptoConsole = console.log;
 console.log = (...logs) => {
   if (logs.length > Number.MAX_SAFE_INTEGER){
@@ -99,12 +110,33 @@ var apiClient = null;
 var connectionManager = null;
 var iceRegistry = null;
 var contentServer = null;
-      p2pRunning = false;
-    }else{
-      retries=0;
-      retriesTunnel=0;
-      startP2PService();
+
+function startStopP2P() {
+  if (p2pRunning) {
+    if (eventsWebsocket) {
+      eventsWebsocket.close();
+      eventsWebsocket = null;
     }
+    if (httpserver) {
+      httpserver.close();
+      httpserver = null;
+    }
+    if (contentServer) contentServer.destroy();
+    if (connectionManager) connectionManager.destroy();
+    if (iceRegistry) iceRegistry.stopHealthChecks();
+    if (webrtcRelay) webrtcRelay.destroy();
+    if (apiClient) apiClient.disconnect();
+    contentServer = null;
+    connectionManager = null;
+    iceRegistry = null;
+    webrtcRelay = null;
+    apiClient = null;
+    p2pRunning = false;
+  } else {
+    retries = 0;
+    retriesTunnel = 0;
+    startP2PService();
+  }
 }
 
 async function startP2PService (){
@@ -164,9 +196,14 @@ async function startP2PService (){
 
     iceRegistry.startHealthChecks();
 
+    if (configjson.api_enabled) {
+      apiClient = new GatewayAPIClient({
+        api_base_url: configjson.api_base_url,
+        api_enabled: configjson.api_enabled
+      });
       await apiClient.register({
         username: configjson.providerUsername,
-        domain: config.domain,
+        domain: configjson.domain,
         port: 443,
         publicKey: nodeKeyPair.publicKey,
         capabilities: ['video-stream', relayMode, `ice-${iceMode}`, 'stun', 'turn']
@@ -231,7 +268,7 @@ app.get("/video", function(req, res) {
       });
     }
 
-    if (!config.localProvide) {
+    if (!configjson.localProvide) {
       return res.status(400).json({
         error: 'Invalid configuration or missing broadcasterId.',
         errorCode: 400,
@@ -505,9 +542,19 @@ app.get('/api/v1/streams', function(req, res) {
   res.json({ streams: contentServer.getActiveStreams() });
 });
 
+async function cleanupAndExit() {
+  try {
+    stopHeartbeat();
+    if (eventsWebsocket) {
+      eventsWebsocket.close();
+      eventsWebsocket = null;
+    }
     if (contentServer) contentServer.destroy();
+    if (connectionManager) connectionManager.destroy();
+    if (iceRegistry) iceRegistry.stopHealthChecks();
+    if (webrtcRelay) webrtcRelay.destroy();
     if (apiClient) await apiClient.disconnect();
-  }catch(e){
+  } catch(e) {
     console.log(e);
   }
 }
@@ -635,7 +682,6 @@ async function startGateway(){
     const wsGateway = new WebSocket(gatewayUrl);
     eventsWebsocket = wsGateway;
     wsGateway.on('open', () => {
-      startHeartbeat(wsGateway);
       // Perform Handshake
       const handshakeData = {
         connectionType: 'electron-node',
@@ -668,7 +714,7 @@ async function startGateway(){
             message = {
               connectionType: 'electron-node',
               messageType: 'Initialize',
-              domain: config.domain,
+              domain: configjson.domain,
               port: 443,
               key: key
             }
@@ -685,10 +731,11 @@ async function startGateway(){
     wsGateway.on('close', (event) =>{
       console.log('WebSocket Gateway connection closed');
       stopHeartbeat();
-      if (retries < 5){
-      retries = retries+1;
-      console.log('Attempting to restart gateway connection!');
-      //startGateway();// uncomment this line for production release! but include a retry counter to stop potential flood of retrys!
+      if (retries < 10){
+        retries = retries + 1;
+        var delay = Math.min(1000 * Math.pow(2, retries), 60000);
+        console.log('Reconnecting to gateway in ' + delay + 'ms (attempt ' + retries + '/10)');
+        setTimeout(function() { startGateway(); }, delay);
       }else{
         console.log('Max retries reached on gateway attempts!');
         return;
@@ -699,4 +746,4 @@ async function startGateway(){
   }
 }
 
-module.exports = { startStopP2P, s, startP2PService, webrtcRelay, apiClient, connectionManager, iceRegistry }
+module.exports = { startStopP2P, s, startP2PService, webrtcRelay, apiClient, connectionManager, iceRegistry, contentServer }
