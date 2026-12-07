@@ -1437,3 +1437,257 @@ li .card2 {
       color: white;
     }
 }
+
+/* ============================================
+   STATISTICS DASHBOARD
+   ============================================ */
+.stats-dashboard {
+  padding: 1em 2em;
+}
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1em;
+  margin-bottom: 2em;
+}
+.stat-card {
+  background: #292929;
+  border: 1px solid #444;
+  border-radius: 8px;
+  padding: 1.5em;
+  text-align: center;
+}
+.stat-card h3 {
+  color: #aaa;
+  font-size: 0.9em;
+  margin: 0 0 0.5em 0;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.stat-value {
+  font-size: 2.5em;
+  font-weight: bold;
+  color: #8128ee;
+}
+.stats-section {
+  background: #292929;
+  border: 1px solid #444;
+  border-radius: 8px;
+  padding: 1.5em;
+  margin-bottom: 1.5em;
+}
+.stats-section h3 {
+  color: #ccc;
+  margin-top: 0;
+  border-bottom: 1px solid #444;
+  padding-bottom: 0.5em;
+}
+.quality-bars {
+  display: flex;
+  gap: 1em;
+  flex-wrap: wrap;
+}
+.quality-bar-item {
+  flex: 1;
+  min-width: 100px;
+  text-align: center;
+}
+.quality-bar-label {
+  color: #ccc;
+  font-size: 0.9em;
+  margin-bottom: 0.3em;
+}
+.quality-bar-track {
+  background: #1e1e1e;
+  border-radius: 4px;
+  height: 24px;
+  overflow: hidden;
+}
+.quality-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.4s ease;
+}
+.quality-bar-fill.cam { background: #da3633; }
+.quality-bar-fill.sd { background: #d29922; }
+.quality-bar-fill.hd { background: #238636; }
+.quality-bar-count {
+  color: #888;
+  font-size: 0.8em;
+  margin-top: 0.2em;
+}
+.integrity-summary {
+  padding: 0.8em 1em;
+  margin-bottom: 0.5em;
+  border-radius: 4px;
+  font-weight: bold;
+}
+.integrity-summary.all-good {
+  background: rgba(35, 134, 54, 0.2);
+  color: #3fb950;
+}
+.integrity-summary.has-issues {
+  background: rgba(218, 54, 51, 0.2);
+  color: #f85149;
+}
+.integrity-results li {
+  padding: 0.3em 0;
+  border-bottom: 1px solid #333;
+}
+.integrity-results li.missing {
+  color: #f85149;
+}
+.integrity-results li.valid {
+  color: #3fb950;
+}
+.backup-status {
+  margin-left: 1em;
+  font-style: italic;
+  color: #888;
+}
+.notification-history {
+  max-height: 300px;
+  overflow-y: auto;
+  background: #1e1e1e;
+  border-radius: 4px;
+  padding: 1em;
+}
+.notif-item {
+  padding: 0.5em 0;
+  border-bottom: 1px solid #333;
+  display: flex;
+  justify-content: space-between;
+}
+.notif-item:last-child { border-bottom: none; }
+.notif-title { color: #ccc; font-weight: bold; }
+.notif-body { color: #999; font-size: 0.9em; }
+.notif-time { color: #666; font-size: 0.8em; white-space: nowrap; margin-left: 1em; }
+
+/* ============================================
+   SETTINGS PAGE
+   ============================================ */
+.settings-container {
+  padding: 1em 2em;
+  max-width: 700px;
+  margin: 0 auto;
+}
+.settings-group {
+  background: #292929;
+  border: 1px solid #444;
+  border-radius: 8px;
+  padding: 1.5em;
+  margin-bottom: 1.5em;
+}
+.settings-group h3 {
+  color: #8128ee;
+  margin-top: 0;
+  border-bottom: 1px solid #444;
+  padding-bottom: 0.5em;
+  font-size: 1.1em;
+}
+.settings-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.8em 0;
+  border-bottom: 1px solid #333;
+}
+.settings-field:last-child { border-bottom: none; }
+.settings-field label {
+  color: #ccc;
+  font-size: 0.95em;
+}
+.settings-input {
+  background: #1e1e1e;
+  border: 1px solid #555;
+  color: #eee;
+  padding: 0.5em 0.8em;
+  border-radius: 4px;
+  font-size: 0.9em;
+  width: 250px;
+}
+.settings-input:focus {
+  border-color: #8128ee;
+  outline: none;
+}
+.settings-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: #8128ee;
+}
+.settings-btn {
+  background: #8128ee;
+  color: white;
+  border: none;
+  padding: 0.7em 1.5em;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.95em;
+  margin-right: 0.5em;
+}
+.settings-btn:hover { background: #6a1fc7; }
+.settings-btn-secondary {
+  background: #444;
+}
+.settings-btn-secondary:hover { background: #555; }
+.settings-actions {
+  text-align: center;
+  padding: 1em 0;
+}
+.health-monitor {
+  background: #1e1e1e;
+  border-radius: 4px;
+  padding: 1em;
+}
+.health-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.6em 0;
+  border-bottom: 1px solid #333;
+  color: #ccc;
+}
+.health-row:last-child { border-bottom: none; }
+.health-indicator {
+  padding: 0.2em 0.8em;
+  border-radius: 12px;
+  font-size: 0.85em;
+  font-weight: bold;
+}
+.health-good { background: rgba(35,134,54,0.3); color: #3fb950; }
+.health-bad { background: rgba(218,54,51,0.3); color: #f85149; }
+.health-unknown { background: rgba(136,136,136,0.3); color: #888; }
+.health-checking { background: rgba(210,153,34,0.3); color: #e3b341; }
+
+/* ============================================
+   THEME: LIGHT
+   ============================================ */
+body.theme-light {
+  background: #f0f0f0;
+  color: #222;
+}
+body.theme-light .tab { background: #fff; color: #222; }
+body.theme-light .mainTitle { color: #222; }
+body.theme-light .tagSelector { background: #ddd; color: #222; }
+body.theme-light .stat-card { background: #e8e8e8; border-color: #ccc; }
+body.theme-light .stat-card h3 { color: #666; }
+body.theme-light .settings-group { background: #e8e8e8; border-color: #ccc; }
+body.theme-light .settings-input { background: #fff; border-color: #aaa; color: #222; }
+body.theme-light .health-monitor { background: #fff; }
+body.theme-light .health-row { border-color: #ddd; color: #222; }
+body.theme-light .stats-section { background: #e8e8e8; border-color: #ccc; }
+body.theme-light .notification-history { background: #fff; }
+body.theme-light .card { background: #ddd; }
+body.theme-light .footerClass { color: #444; }
+
+/* ============================================
+   THEME: PURPLE
+   ============================================ */
+body.theme-purple {
+  background: #1a0a2e;
+}
+body.theme-purple .tab { background: #1a0a2e; }
+body.theme-purple .tagSelector { background: #2d1452; }
+body.theme-purple .stat-card { background: #2d1452; border-color: #531a99; }
+body.theme-purple .settings-group { background: #2d1452; border-color: #531a99; }
+body.theme-purple .stats-section { background: #2d1452; border-color: #531a99; }

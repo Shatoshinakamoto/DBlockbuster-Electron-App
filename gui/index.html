@@ -478,6 +478,147 @@
     <!-- END of The Add File Tab -->
 
   </div>
+    <!-- Beginning of Statistics Tab -->
+    <input type="radio" id="tabstats" name="mytabs">
+    <label class="tagSelector" for="tabstats" id="tabstatslabel"><b>Statistics</b></label>
+    <div class="tab">
+      <h2 class="mainTitle">Database Statistics</h2>
+      <div class="stats-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3>Total Movies</h3>
+            <span id="stat-total-movies" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Total TV Shows</h3>
+            <span id="stat-total-tv" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Total Files</h3>
+            <span id="stat-total-files" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Unique Content</h3>
+            <span id="stat-unique-content" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Quality Distribution</h3>
+          <div id="quality-distribution" class="quality-bars"></div>
+        </div>
+
+        <div class="stats-section">
+          <h3>File Integrity Check</h3>
+          <p>Verify that all registered file paths still exist on disk.</p>
+          <button id="btn-integrity-check" class="settings-btn" onclick="window.statsApi.runIntegrityCheck()">Run Integrity Check</button>
+          <div id="integrity-results" class="integrity-results" style="display:none;">
+            <div id="integrity-summary" class="integrity-summary"></div>
+            <ul id="integrity-list" class="homeList" style="font-weight:150;font-size:110%;max-height:400px;overflow-y:auto;background:#1e1e1e;padding:1em;"></ul>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Database Backup</h3>
+          <p>Export or import your database for safekeeping.</p>
+          <button id="btn-db-export" class="settings-btn" onclick="window.statsApi.exportDatabase()">Export Database</button>
+          <button id="btn-db-import" class="settings-btn settings-btn-secondary" onclick="window.statsApi.importDatabase()">Import Database</button>
+          <span id="backup-status" class="backup-status"></span>
+        </div>
+
+        <div class="stats-section">
+          <h3>Notification History</h3>
+          <div id="notification-history" class="notification-history">
+            <p style="color:#888;">No notifications yet.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- End of Statistics Tab -->
+
+    <!-- Beginning of Settings Tab -->
+    <input type="radio" id="tabsettings" name="mytabs">
+    <label class="tagSelector" for="tabsettings" id="tabsettingslabel"><b>Settings</b></label>
+    <div class="tab">
+      <h2 class="mainTitle">Settings</h2>
+      <div class="settings-container">
+        <div class="settings-group">
+          <h3>Connection</h3>
+          <div class="settings-field">
+            <label for="setting-gateway">Gateway URL</label>
+            <input type="text" id="setting-gateway" class="settings-input" placeholder="wss://gateway.dblockbuster.com">
+          </div>
+          <div class="settings-field">
+            <label for="setting-provider-name">Provider Username</label>
+            <input type="text" id="setting-provider-name" class="settings-input" placeholder="Provider">
+          </div>
+          <div class="settings-field">
+            <label for="setting-auto-connect">Auto-connect on startup</label>
+            <input type="checkbox" id="setting-auto-connect" class="settings-checkbox">
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h3>Content</h3>
+          <div class="settings-field">
+            <label for="setting-max-files">Max files per drag-and-drop</label>
+            <input type="number" id="setting-max-files" class="settings-input" min="1" max="100" value="20">
+          </div>
+          <div class="settings-field">
+            <label for="setting-ice-mode">ICE Mode</label>
+            <select id="setting-ice-mode" class="settings-input">
+              <option value="auto">Auto (P2P > STUN > TURN)</option>
+              <option value="p2p">P2P Only</option>
+              <option value="stun">STUN Only</option>
+              <option value="turn">TURN Only</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h3>Appearance</h3>
+          <div class="settings-field">
+            <label for="setting-theme">Theme</label>
+            <select id="setting-theme" class="settings-input" onchange="window.settingsApi.setTheme(this.value)">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+              <option value="purple">Purple</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h3>Connection Health</h3>
+          <div class="health-monitor">
+            <div class="health-row">
+              <span>Gateway Connection</span>
+              <span id="health-gateway" class="health-indicator health-unknown">Unknown</span>
+            </div>
+            <div class="health-row">
+              <span>P2P Service</span>
+              <span id="health-p2p" class="health-indicator health-unknown">Unknown</span>
+            </div>
+            <div class="health-row">
+              <span>TMDB API</span>
+              <span id="health-tmdb" class="health-indicator health-unknown">Unknown</span>
+            </div>
+            <div class="health-row">
+              <span>Database</span>
+              <span id="health-db" class="health-indicator health-unknown">Unknown</span>
+            </div>
+          </div>
+          <button class="settings-btn" onclick="window.settingsApi.checkHealth()" style="margin-top:1em;">Check Health</button>
+        </div>
+
+        <div class="settings-actions">
+          <button class="settings-btn" onclick="window.settingsApi.saveSettings()">Save Settings</button>
+          <button class="settings-btn settings-btn-secondary" onclick="window.settingsApi.resetSettings()">Reset to Defaults</button>
+        </div>
+      </div>
+    </div>
+    <!-- End of Settings Tab -->
+
+  </div>
   <strong id="counter">0</strong>
 </body>
 
