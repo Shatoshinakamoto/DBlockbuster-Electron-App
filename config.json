@@ -1,8 +1,8 @@
 {
-  "debug": true,
+  "debug": false,
   "providerUsername": "Theres-No-Way-Back-Now",
   "websocket": false,
   "websocket_gateway": "ws://localhost:8443",
-  "maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops": 20
+  "maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops": 20,
+  "tmdbBearerToken": "YOUR_TMDB_BEARER_TOKEN_HERE"
 }
- 

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+out/
+database.sqlite3
+*.sqlite3
+.env
+.DS_Store
+Thumbs.db

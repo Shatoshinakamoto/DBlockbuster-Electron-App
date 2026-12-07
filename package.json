@@ -4,9 +4,8 @@
   "description": "P2P File Providers Electron Application For Movies and Tv Shows! Uses Peer Hosted Websocket Relay Servers along with DBlockbuster as a gateway for the moderation process!",
   "main": "index.js",
   "author": "John Brown",
-  "email": "john1234brown23@gmail.com",
-  "homepage": "https://github.com/john1234brown/DBlockbuster",
-  "license": "MIT",
+  "homepage": "https://github.com/Shatoshinakamoto/DBlockbuster-Electron-App",
+  "license": "GPL-3.0",
   "dependencies": {
     "axios": "^1.6.5",
     "better-sqlite3": "^9.3.0",
@@ -21,9 +20,6 @@
   },
   "scripts": {
     "postinstall": "electron-builder install-app-deps",
-    "install": "npm install express cors electron && npm run installtwo",
-    "installtwo": "npm install electron-builder --save-dev && npm run prebuild",
-    "prebuild": "sh prebuild.sh || cmd /c prebuild.bat",
     "start": "electron .",
     "pack": "electron-builder --dir",
     "dist": "electron-builder"

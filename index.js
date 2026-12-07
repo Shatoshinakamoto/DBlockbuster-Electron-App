@@ -266,7 +266,7 @@ function initializeMainGUI() {
             url: 'https://api.themoviedb.org/3/tv/'+value.id+'?language=en-US',
             headers: {
               accept: 'application/json',
-              Authorization: 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA'
+              Authorization: 'Bearer ' + config.tmdbBearerToken
             }
           };
         break;
@@ -277,7 +277,7 @@ function initializeMainGUI() {
             url: 'https://api.themoviedb.org/3/movie/'+value.id+'?language=en-US',
             headers: {
               accept: 'application/json',
-              Authorization: 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA'
+              Authorization: 'Bearer ' + config.tmdbBearerToken
             }
           };
         break
