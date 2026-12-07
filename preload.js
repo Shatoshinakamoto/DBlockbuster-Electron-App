@@ -30,7 +30,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   counterValue: (value) => ipcRenderer.send('counter-value', value),
   ipc: ipcRenderer,
   config: configJSON,
-  onAddFile: (value) => ipcRenderer.send('update:addFile', value)
+  onAddFile: (value) => ipcRenderer.send('update:addFile', value),
+  getProviderStats: () => ipcRenderer.invoke('get:providerStats'),
+  updateProviderCount: (count) => ipcRenderer.send('update:providerCount', count),
+  updateViewerCount: (count) => ipcRenderer.send('update:viewerCount', count)
 });
 
 contextBridge.exposeInMainWorld('api', {
