@@ -564,6 +564,170 @@
     </div>
     <!-- End of Security Tab -->
 
+    <!-- Beginning of Network Overview Tab -->
+    <input type="radio" id="tabnetwork" name="mytabs">
+    <label class="tagSelector" for="tabnetwork" id="tabnetworklabel" onclick="window.networkApi.refresh()"><b>Network</b></label>
+    <div class="tab">
+      <h2 class="mainTitle">Network Overview</h2>
+      <div class="stats-dashboard">
+        <div class="stats-section">
+          <h3>Node Identity</h3>
+          <div class="net-identity">
+            <div class="health-row"><span>Provider Name</span><span id="net-provider" class="stat-value" style="font-size:1.2em;">-</span></div>
+            <div class="health-row"><span>Uptime</span><span id="net-uptime">-</span></div>
+            <div class="health-row"><span>Memory Usage</span><span id="net-memory">-</span></div>
+            <div class="health-row"><span>ICE Mode</span><span id="net-ice-mode">-</span></div>
+            <div class="health-row"><span>Gateway Connected</span><span id="net-api" class="health-indicator health-unknown">-</span></div>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Active Roles</h3>
+          <div class="net-roles">
+            <div class="net-role-card"><span class="net-role-icon" id="role-provider-icon">&#9679;</span><span>Provider</span><span id="role-provider-status" class="health-indicator health-unknown">Off</span></div>
+            <div class="net-role-card"><span class="net-role-icon" id="role-stun-icon">&#9679;</span><span>STUN</span><span id="role-stun-status" class="health-indicator health-unknown">Off</span></div>
+            <div class="net-role-card"><span class="net-role-icon" id="role-turn-icon">&#9679;</span><span>TURN</span><span id="role-turn-status" class="health-indicator health-unknown">Off</span></div>
+            <div class="net-role-card"><span class="net-role-icon" id="role-signaling-icon">&#9679;</span><span>Signaling</span><span id="role-signaling-status" class="health-indicator health-unknown">Off</span></div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3>Peers</h3>
+            <span id="net-peers" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Content Files</h3>
+            <span id="net-content" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Active Streams</h3>
+            <span id="net-streams" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>P2P Mode</h3>
+            <span id="net-p2p-mode" class="stat-value" style="font-size:1.5em;">-</span>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Connection Modes</h3>
+          <div id="net-mode-bars" class="quality-bars"></div>
+        </div>
+      </div>
+    </div>
+    <!-- End of Network Overview Tab -->
+
+    <!-- Beginning of Content Management Tab -->
+    <input type="radio" id="tabcontent" name="mytabs">
+    <label class="tagSelector" for="tabcontent" id="tabcontentlabel" onclick="window.contentMgmtApi.refresh()"><b>Content</b></label>
+    <div class="tab">
+      <h2 class="mainTitle">Content Management</h2>
+      <div class="stats-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3>Total Files</h3>
+            <span id="cm-total" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Movies</h3>
+            <span id="cm-movies" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>TV Episodes</h3>
+            <span id="cm-tv" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Total Size</h3>
+            <span id="cm-size" class="stat-value" style="font-size:1.5em;">0 B</span>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Content Library</h3>
+          <div style="margin-bottom:0.8em;">
+            <input type="text" id="cm-search" class="settings-input" placeholder="Search by name or TMDB ID..." style="width:100%;max-width:400px;" oninput="window.contentMgmtApi.filter(this.value)">
+          </div>
+          <div class="security-event-log" style="max-height:600px;">
+            <table class="security-table" id="cm-table">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Name</th>
+                  <th>TMDB ID</th>
+                  <th>Quality</th>
+                  <th>Size</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="cm-tbody">
+                <tr><td colspan="6" style="color:#888;text-align:center;">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- End of Content Management Tab -->
+
+    <!-- Beginning of Connection Log Tab -->
+    <input type="radio" id="tabconnlog" name="mytabs">
+    <label class="tagSelector" for="tabconnlog" id="tabconnloglabel" onclick="window.connLogApi.refresh()"><b>Connections</b></label>
+    <div class="tab">
+      <h2 class="mainTitle">Connection Log</h2>
+      <div class="stats-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3>Total Logged</h3>
+            <span id="cl-total" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>WebRTC</h3>
+            <span id="cl-webrtc" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>WebSocket</h3>
+            <span id="cl-ws" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Streams</h3>
+            <span id="cl-streams" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Recent Connections</h3>
+          <div style="margin-bottom:0.8em;">
+            <select id="cl-filter" class="settings-input" style="width:auto;" onchange="window.connLogApi.filter(this.value)">
+              <option value="all">All Types</option>
+              <option value="webrtc">WebRTC</option>
+              <option value="websocket">WebSocket</option>
+              <option value="stream">Streams</option>
+            </select>
+            <button class="settings-btn" onclick="window.connLogApi.refresh()" style="margin-left:0.5em;">Refresh</button>
+          </div>
+          <div class="security-event-log" style="max-height:600px;">
+            <table class="security-table" id="cl-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Type</th>
+                  <th>Action</th>
+                  <th>Peer</th>
+                  <th>Details</th>
+                  <th>Bytes</th>
+                </tr>
+              </thead>
+              <tbody id="cl-tbody">
+                <tr><td colspan="6" style="color:#888;text-align:center;">No connections logged yet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- End of Connection Log Tab -->
+
     <!-- Beginning of Statistics Tab -->
     <input type="radio" id="tabstats" name="mytabs">
     <label class="tagSelector" for="tabstats" id="tabstatslabel"><b>Statistics</b></label>

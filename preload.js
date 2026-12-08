@@ -387,6 +387,218 @@ function stopSecurityAutoRefresh() {
 }
 
 // ============================================
+// NETWORK OVERVIEW API
+// ============================================
+contextBridge.exposeInMainWorld('networkApi', {
+  refresh: () => refreshNetworkOverview(),
+});
+
+async function refreshNetworkOverview() {
+  const port = configJSON.http_port || 2097;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/network-overview`);
+    const d = await res.json();
+
+    setText('net-provider', d.provider || 'Unknown');
+    setText('net-uptime', formatUptime(d.uptime));
+    setText('net-memory', d.memory + ' MB');
+    setText('net-ice-mode', (d.iceMode || 'auto').toUpperCase());
+
+    const apiEl = document.getElementById('net-api');
+    if (apiEl) {
+      apiEl.textContent = d.apiConnected ? 'Yes' : 'No';
+      apiEl.className = 'health-indicator ' + (d.apiConnected ? 'health-good' : 'health-bad');
+    }
+
+    const roles = d.roles || {};
+    setRoleStatus('provider', roles.provider);
+    setRoleStatus('stun', roles.stun);
+    setRoleStatus('turn', roles.turn);
+    setRoleStatus('signaling', roles.signaling);
+
+    setText('net-peers', d.connections ? d.connections.totalPeers : 0);
+    setText('net-content', d.contentCount || 0);
+    setText('net-streams', d.activeStreams || 0);
+    setText('net-p2p-mode', d.p2pRunning ? 'ON' : 'OFF');
+
+    const p2pEl = document.getElementById('net-p2p-mode');
+    if (p2pEl) p2pEl.style.color = d.p2pRunning ? '#3fb950' : '#f85149';
+
+    const modeBars = document.getElementById('net-mode-bars');
+    if (modeBars && d.connections && d.connections.byMode) {
+      const modes = d.connections.byMode;
+      const entries = Object.entries(modes).filter(([, v]) => v > 0);
+      if (entries.length === 0) {
+        modeBars.innerHTML = '<p style="color:#888;margin:0.5em 0;">No active connections</p>';
+      } else {
+        const max = Math.max(...entries.map(([, v]) => v)) || 1;
+        const colors = { p2p: '#3fb950', stun: '#58a6ff', turn: '#f0883e' };
+        modeBars.innerHTML = entries.map(([key, count]) => {
+          const pct = Math.round((count / max) * 100);
+          return `<div class="quality-bar-item">
+            <div class="quality-bar-label">${key.toUpperCase()}</div>
+            <div class="quality-bar-track"><div class="quality-bar-fill" style="width:${pct}%;background:${colors[key] || '#8128ee'};"></div></div>
+            <div class="quality-bar-count">${count}</div>
+          </div>`;
+        }).join('');
+      }
+    }
+  } catch (e) {
+    console.log('Network overview error:', e);
+  }
+}
+
+function setRoleStatus(role, active) {
+  const icon = document.getElementById(`role-${role}-icon`);
+  const status = document.getElementById(`role-${role}-status`);
+  if (icon) icon.className = 'net-role-icon ' + (active ? 'active' : 'inactive');
+  if (status) {
+    status.textContent = active ? 'Running' : 'Off';
+    status.className = 'health-indicator ' + (active ? 'health-good' : 'health-unknown');
+  }
+}
+
+function formatUptime(seconds) {
+  if (!seconds) return '-';
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  if (h > 0) return `${h}h ${m}m ${s}s`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+// ============================================
+// CONTENT MANAGEMENT API
+// ============================================
+let contentMgmtData = [];
+
+contextBridge.exposeInMainWorld('contentMgmtApi', {
+  refresh: () => refreshContentMgmt(),
+  filter: (q) => filterContentTable(q),
+});
+
+async function refreshContentMgmt() {
+  const port = configJSON.http_port || 2097;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/content-details`);
+    const d = await res.json();
+    contentMgmtData = d.content || [];
+
+    const movies = contentMgmtData.filter(c => c.type === 'movie');
+    const tv = contentMgmtData.filter(c => c.type === 'tv');
+    const totalSize = contentMgmtData.reduce((s, c) => s + (c.size || 0), 0);
+
+    setText('cm-total', contentMgmtData.length);
+    setText('cm-movies', movies.length);
+    setText('cm-tv', tv.length);
+    setText('cm-size', formatBytes(totalSize));
+
+    renderContentTable(contentMgmtData);
+  } catch (e) {
+    console.log('Content management error:', e);
+  }
+}
+
+function filterContentTable(query) {
+  const q = (query || '').toLowerCase();
+  if (!q) return renderContentTable(contentMgmtData);
+  const filtered = contentMgmtData.filter(c =>
+    (c.name || '').toLowerCase().includes(q) || String(c.tmdbId).includes(q)
+  );
+  renderContentTable(filtered);
+}
+
+function renderContentTable(items) {
+  const tbody = document.getElementById('cm-tbody');
+  if (!tbody) return;
+  if (items.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:#888;text-align:center;">No content found</td></tr>';
+    return;
+  }
+  tbody.innerHTML = items.map(c => {
+    const typeLabel = c.type === 'tv' ? `TV S${c.season}E${c.episode}` : 'Movie';
+    const statusClass = c.exists ? 'health-good' : 'health-bad';
+    const statusText = c.exists ? 'OK' : 'Missing';
+    return `<tr>
+      <td><span class="${c.type === 'movie' ? 'cat-stream' : 'cat-connection'}">${typeLabel}</span></td>
+      <td>${escHtml(c.name || 'Unknown')}</td>
+      <td>${c.tmdbId}</td>
+      <td>${c.quality || '-'}</td>
+      <td>${formatBytes(c.size)}</td>
+      <td><span class="health-indicator ${statusClass}" style="font-size:0.8em;">${statusText}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function formatBytes(bytes) {
+  if (!bytes || bytes === 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  return (bytes / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0) + ' ' + units[i];
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ============================================
+// CONNECTION LOG API
+// ============================================
+let connLogData = [];
+
+contextBridge.exposeInMainWorld('connLogApi', {
+  refresh: () => refreshConnLog(),
+  filter: (type) => filterConnLog(type),
+});
+
+async function refreshConnLog() {
+  const port = configJSON.http_port || 2097;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/connection-log?limit=100`);
+    const d = await res.json();
+    connLogData = d.entries || [];
+
+    setText('cl-total', d.total || 0);
+    setText('cl-webrtc', connLogData.filter(e => e.type === 'webrtc').length);
+    setText('cl-ws', connLogData.filter(e => e.type === 'websocket').length);
+    setText('cl-streams', connLogData.filter(e => e.type === 'stream').length);
+
+    const filterVal = document.getElementById('cl-filter');
+    renderConnLogTable(filterVal ? filterVal.value : 'all');
+  } catch (e) {
+    console.log('Connection log error:', e);
+  }
+}
+
+function filterConnLog(type) {
+  renderConnLogTable(type);
+}
+
+function renderConnLogTable(type) {
+  const tbody = document.getElementById('cl-tbody');
+  if (!tbody) return;
+  const items = type === 'all' ? connLogData : connLogData.filter(e => e.type === type);
+  if (items.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:#888;text-align:center;">No connections logged</td></tr>';
+    return;
+  }
+  const typeColors = { webrtc: 'cat-connection', websocket: 'cat-stream', stream: 'cat-security' };
+  tbody.innerHTML = items.map(e => {
+    const time = e.timestamp ? new Date(e.timestamp).toLocaleTimeString() : '-';
+    const bytes = e.bytes ? formatBytes(e.bytes) : '-';
+    return `<tr>
+      <td>${time}</td>
+      <td><span class="${typeColors[e.type] || ''}">${e.type || '-'}</span></td>
+      <td>${e.action || '-'}</td>
+      <td>${escHtml(e.peer || '-')}</td>
+      <td class="detail-cell" title="${escHtml(e.detail || '')}">${escHtml(e.detail || '-')}</td>
+      <td>${bytes}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ============================================
 // STATISTICS API
 // ============================================
 contextBridge.exposeInMainWorld('statsApi', {

@@ -44,6 +44,8 @@ var retriesTunnel = 0;
 var contentList = [];
 var iceMode = 'auto';
 var fileIntegrityScanner = null;
+const connectionLog = [];
+const CONNECTION_LOG_MAX = 200;
 
 const ogCryptoConsole = console.log;
 console.log = (...logs) => {
@@ -211,7 +213,10 @@ async function startP2PService (){
       udp_port: mediaUdpPort(configjson)
     });
     webrtcRelay.on('error', (err) => console.log('WebRTC error:', err.message));
-    webrtcRelay.on('connection-closed', ({ peerId }) => console.log('WebRTC peer disconnected:', peerId));
+    webrtcRelay.on('connection-closed', ({ peerId }) => {
+      console.log('WebRTC peer disconnected:', peerId);
+      logConnection({ type: 'webrtc', action: 'disconnected', peer: peerId });
+    });
 
     connectionManager = new ConnectionManager(webrtcRelay, iceRegistry, {
       auto_fallback: true,
@@ -240,14 +245,17 @@ async function startP2PService (){
     contentServer.on('stream-started', ({ streamId, contentKey, size }) => {
       console.log('Stream started:', streamId, contentKey, 'size:', size);
       if (auditLog) auditLog.log({ category: 'stream', action: 'start', details: { streamId, contentKey, size } });
+      logConnection({ type: 'stream', action: 'started', peer: streamId, detail: contentKey, bytes: size });
     });
     contentServer.on('stream-complete', ({ streamId, bytesSent }) => {
       console.log('Stream complete:', streamId, 'sent:', bytesSent, 'bytes');
       if (auditLog) auditLog.log({ category: 'stream', action: 'complete', details: { streamId, bytesSent } });
+      logConnection({ type: 'stream', action: 'complete', peer: streamId, bytes: bytesSent });
     });
     contentServer.on('stream-error', ({ streamId, error }) => {
       console.log('Stream error:', streamId, error);
       if (auditLog) auditLog.log({ category: 'stream', action: 'error', details: { streamId, error } });
+      logConnection({ type: 'stream', action: 'error', peer: streamId, detail: error });
     });
 
     iceRegistry.startHealthChecks();
@@ -746,7 +754,9 @@ app.post('/api/v1/webrtc/offer', express.json(), function(req, res) {
   if (!peerId || !offer) {
     return res.status(400).json({ error: 'peerId and offer required' });
   }
+  logConnection({ type: 'webrtc', action: 'offer', peer: peerId });
   webrtcRelay.handleOffer(peerId, offer).then((answer) => {
+    logConnection({ type: 'webrtc', action: 'connected', peer: peerId });
     res.json({ success: true, peerId, answer });
   }).catch(err => {
     res.status(500).json({ error: err.message });
@@ -850,6 +860,65 @@ app.get('/api/v1/security', function(req, res) {
     actionCounts: actionCounts,
     recentEvents: entries.slice(-50).reverse()
   });
+});
+
+function logConnection(entry) {
+  connectionLog.unshift({ ...entry, timestamp: new Date().toISOString() });
+  if (connectionLog.length > CONNECTION_LOG_MAX) connectionLog.length = CONNECTION_LOG_MAX;
+}
+
+app.get('/api/v1/network-overview', function(req, res) {
+  const roles = nodeRoles ? nodeRoles.getStatus() : { stun: { running: false }, signaling: { running: false }, turn: { running: false } };
+  const connStats = connectionManager ? connectionManager.getStats() : { totalPeers: 0, byMode: {} };
+  const webrtcStats = webrtcRelay ? webrtcRelay.getStats() : null;
+  const contentCount = contentServer ? contentServer.getContentList().length : 0;
+  const activeStreams = contentServer ? contentServer.getActiveStreams().length : 0;
+  res.json({
+    provider: configjson.providerUsername || 'Unknown',
+    p2pRunning: p2pRunning,
+    uptime: process.uptime(),
+    memory: Math.round(process.memoryUsage.rss() / 1048576),
+    roles: {
+      stun: roles.stun && roles.stun.running,
+      turn: roles.turn && roles.turn.running,
+      signaling: roles.signaling && roles.signaling.running,
+      provider: p2pRunning
+    },
+    connections: connStats,
+    webrtc: webrtcStats,
+    contentCount: contentCount,
+    activeStreams: activeStreams,
+    iceMode: configjson.ice_mode || 'auto',
+    apiConnected: apiClient ? !!apiClient.authToken : false
+  });
+});
+
+app.get('/api/v1/connection-log', function(req, res) {
+  const limit = Math.min(parseInt(req.query.limit, 10) || 50, CONNECTION_LOG_MAX);
+  res.json({ entries: connectionLog.slice(0, limit), total: connectionLog.length });
+});
+
+app.get('/api/v1/content-details', function(req, res) {
+  const dbr = getDBr();
+  const movies = dbr.prepare('SELECT m.Id, m.FilePath, m.FileIndex, m.Quality, m.FileType, p.Name, p.Date FROM Movies m LEFT JOIN Providable p ON m.Id = p.Id AND p.Type = \'movie\'').all();
+  const shows = dbr.prepare('SELECT t.Id, t.Season, t.Episode, t.FilePath, t.FileIndex, t.Quality, t.FileType, p.Name, p.Date FROM TVShows t LEFT JOIN Providable p ON t.Id = p.Id AND p.Type = \'tv\' AND p.Season = t.Season AND p.Episode = t.Episode').all();
+
+  const enriched = [];
+  for (const m of movies) {
+    const fp = String(m.FilePath || '').replace(/^"(.*)"$/, '$1');
+    let size = 0;
+    let exists = false;
+    try { const st = fs.statSync(fp); size = st.size; exists = true; } catch (_) {}
+    enriched.push({ type: 'movie', tmdbId: m.Id, name: m.Name || 'Unknown', quality: m.Quality, fileIndex: m.FileIndex, fileType: m.FileType, size, exists, path: fp });
+  }
+  for (const t of shows) {
+    const fp = String(t.FilePath || '').replace(/^"(.*)"$/, '$1');
+    let size = 0;
+    let exists = false;
+    try { const st = fs.statSync(fp); size = st.size; exists = true; } catch (_) {}
+    enriched.push({ type: 'tv', tmdbId: t.Id, season: t.Season, episode: t.Episode, name: t.Name || 'Unknown', quality: t.Quality, fileIndex: t.FileIndex, fileType: t.FileType, size, exists, path: fp });
+  }
+  res.json({ content: enriched, total: enriched.length });
 });
 
 app.get('/api/v1/file-integrity', function(req, res) {
@@ -1048,6 +1117,7 @@ async function startGateway(){
             }
           wsGateway.send(JSON.stringify(message));
           console.log('WebSocket Gateway connection established');
+          logConnection({ type: 'websocket', action: 'connected', peer: 'gateway', detail: gatewayUrl });
           startHeartbeat(wsGateway);
         }
         console.log(data);
@@ -1061,6 +1131,7 @@ async function startGateway(){
 
     wsGateway.on('close', (event) =>{
       console.log('WebSocket Gateway connection closed');
+      logConnection({ type: 'websocket', action: 'disconnected', peer: 'gateway' });
       stopHeartbeat();
       if (!p2pRunning) return; // stopped by the user
       if (retries < 10){
