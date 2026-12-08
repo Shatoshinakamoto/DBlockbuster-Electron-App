@@ -69,8 +69,16 @@
     "dmg": {
       "icon": "build/Logo.png"
     },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "build/Logo.png",
+      "category": "public.app-category.entertainment"
+    },
     "linux": {
-      "category": "Usual Applications",
+      "category": "AudioVideo",
       "maintainer": "Shatoshinakamoto",
       "target": [
         "AppImage"
