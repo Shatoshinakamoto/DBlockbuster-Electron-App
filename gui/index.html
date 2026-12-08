@@ -639,7 +639,15 @@
           <h3>Network provider</h3>
           <div class="settings-field">
             <label for="setting-public-address">Public IP or domain</label>
-            <input id="setting-public-address" class="settings-input" type="text" placeholder="needed to be listed and to run TURN">
+            <input id="setting-public-address" class="settings-input" type="text" placeholder="found automatically if empty">
+          </div>
+          <div class="settings-field">
+            <label for="setting-gateway-url">Gateway tunnel address (optional)</label>
+            <input id="setting-gateway-url" class="settings-input" type="text" placeholder="wss://your-tunnel.example">
+          </div>
+          <div class="settings-field">
+            <label for="setting-public-discovery">Findable on the public network (shows your IP to peers)</label>
+            <input type="checkbox" id="setting-public-discovery" class="settings-checkbox">
           </div>
           <div class="settings-field">
             <label for="setting-seed-gateways">Other gateways (one per line)</label>

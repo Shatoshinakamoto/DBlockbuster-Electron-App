@@ -15,8 +15,8 @@
 </head>
 <body>
   <h1>DBlockbuster Hub</h1>
-  <label for="seed">Gateway address</label>
-  <input id="seed" placeholder="ws://127.0.0.1:8787">
+  <label for="seed">Gateway address (optional: public trackers are used without one)</label>
+  <input id="seed" placeholder="wss://gateway.example">
   <button id="connect">Find providers</button>
   <p id="status"></p>
   <ul id="results"></ul>
@@ -33,7 +33,7 @@
     $('connect').onclick = async () => {
       $('results').replaceChildren();
       if (hub) hub.close();
-      hub = new DBlockbusterHub({ seeds: [$('seed').value.trim()] });
+      hub = new DBlockbusterHub({ seeds: $('seed').value.trim() ? [$('seed').value.trim()] : [] });
       try {
         say('Connecting...');
         const network = await hub.connect();
