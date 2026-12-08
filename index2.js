@@ -965,6 +965,52 @@ app.get('/api/v1/settings', function(req, res) {
   });
 });
 
+app.get('/api/v1/content/:tmdbId/manifest', function(req, res) {
+  const tmdbId = parseInt(req.params.tmdbId);
+  const type = req.query.type || 'movie';
+  if (!tmdbId) return res.status(400).json({ error: 'Invalid tmdbId' });
+
+  const dbr = getDBr();
+  let row;
+  if (type === 'tv') {
+    const season = parseInt(req.query.season) || 1;
+    const episode = parseInt(req.query.episode) || 1;
+    row = dbr.prepare('SELECT FilePath FROM TVShows WHERE Id = ? AND Season = ? AND Episode = ?').get(tmdbId, season, episode);
+  } else {
+    row = dbr.prepare('SELECT FilePath FROM Movies WHERE Id = ?').get(tmdbId);
+  }
+  if (!row || !row.FilePath) return res.status(404).json({ error: 'Content not found' });
+
+  const fp = String(row.FilePath).replace(/^"(.*)"$/, '$1');
+  try {
+    const stat = fs.statSync(fp);
+    const chunkSize = 2 * 1024 * 1024;
+    const chunkCount = Math.ceil(stat.size / chunkSize);
+    const hashes = [];
+    const fd = fs.openSync(fp, 'r');
+    const buf = Buffer.alloc(chunkSize);
+    for (let i = 0; i < chunkCount; i++) {
+      const bytesRead = fs.readSync(fd, buf, 0, chunkSize, i * chunkSize);
+      const chunk = buf.subarray(0, bytesRead);
+      hashes.push(crypto.createHash('sha256').update(chunk).digest('hex'));
+    }
+    fs.closeSync(fd);
+    const rootHash = crypto.createHash('sha256').update(hashes.join('')).digest('hex');
+    res.json({
+      tmdbId,
+      type,
+      totalSize: stat.size,
+      chunkSize,
+      chunkCount,
+      hashes,
+      rootHash,
+      createdAt: Date.now()
+    });
+  } catch (e) {
+    res.status(500).json({ error: 'Failed to generate manifest: ' + e.message });
+  }
+});
+
 app.post('/api/v1/file-integrity/scan', async function(req, res) {
   if (!fileIntegrityScanner) return res.status(503).json({ error: 'Scanner not initialized' });
   fileIntegrityScanner._runScan().then(() => {
@@ -1157,6 +1203,7 @@ async function startGateway(){
             }
           wsGateway.send(JSON.stringify(message));
           console.log('WebSocket Gateway connection established');
+          retries = 0;
           logConnection({ type: 'websocket', action: 'connected', peer: 'gateway', detail: gatewayUrl });
           startHeartbeat(wsGateway);
         }

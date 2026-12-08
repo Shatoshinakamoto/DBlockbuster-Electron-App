@@ -913,6 +913,12 @@ function loadSettingsUI() {
   document.getElementById('setting-auto-connect').checked = configJSON.websocket || false;
   document.getElementById('setting-max-files').value = configJSON.maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops || 20;
   document.getElementById('setting-ice-mode').value = configJSON.ice_mode || 'auto';
+  var bw = configJSON.bandwidth || {};
+  var conn = configJSON.connections || {};
+  document.getElementById('setting-per-peer-limit').value = (bw.perPeerLimit || 0) / 1048576;
+  document.getElementById('setting-total-limit').value = (bw.totalLimit || 0) / 1048576;
+  document.getElementById('setting-max-peers').value = conn.maxPeers || 10;
+  document.getElementById('setting-queue-size').value = conn.queueSize || 5;
   const savedTheme = localStorage.getItem('db_theme') || 'dark';
   document.getElementById('setting-theme').value = savedTheme;
   applyTheme(savedTheme);
@@ -926,6 +932,16 @@ function saveSettings() {
       config.websocket = document.getElementById('setting-auto-connect').checked;
       config.maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops = parseInt(document.getElementById('setting-max-files').value) || 20;
       config.ice_mode = document.getElementById('setting-ice-mode').value;
+      var perPeer = parseFloat(document.getElementById('setting-per-peer-limit').value) || 0;
+      var total = parseFloat(document.getElementById('setting-total-limit').value) || 0;
+      config.bandwidth = {
+        perPeerLimit: Math.round(perPeer * 1048576),
+        totalLimit: Math.round(total * 1048576)
+      };
+      config.connections = {
+        maxPeers: parseInt(document.getElementById('setting-max-peers').value) || 10,
+        queueSize: parseInt(document.getElementById('setting-queue-size').value) || 5
+      };
       collectNetworkSettings(config);
     }));
     ipcRenderer.invoke('settings:apply');
