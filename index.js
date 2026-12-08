@@ -79,8 +79,8 @@ const { app, BrowserView, BrowserWindow, ipcMain, dialog } = require('electron')
 const path = require('node:path');
 const { config } = require('node:process');
 const Tray = electron.Tray;
-// Bundled files sit next to the executable when packaged, next to this file under `npm start`.
-const baseDir = fs.existsSync(path.join(path.dirname(process.execPath), 'lib')) ? path.dirname(process.execPath) : __dirname;
+// Everything the app loads is packaged together, so its dependencies resolve.
+const baseDir = __dirname;
 const iconPath = path.join(baseDir, 'gui/assets/logos/TabLogo.png');
 const logoIconPath = path.join(baseDir, 'gui/assets/logos/Logo.png');
 const { DB, DBr, checkProvidable } = require(path.join(baseDir, 'lib/db.js'));
