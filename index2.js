@@ -9,10 +9,11 @@ const { IceServerRegistry } = require(path.join(baseDir, 'lib/ice-servers.js'));
 const { ConnectionManager } = require(path.join(baseDir, 'lib/connection-manager.js'));
 const { ContentServer } = require(path.join(baseDir, 'lib/content-server.js'));
 const { libraryEntries } = require(path.join(baseDir, 'lib/library.js'));
-const { NodeRoles } = require(path.join(baseDir, 'lib/node-roles.js'));
+const { NodeRoles, ROLE_NAMES } = require(path.join(baseDir, 'lib/node-roles.js'));
 const { SignalingClient } = require(path.join(baseDir, 'lib/signaling-client.js'));
 const express = require('express');
-const { Notification } = require('electron');
+const { readConfig, updateConfig, setRoleEnabled, quietable } = require(path.join(baseDir, 'lib/settings.js'));
+const Notification = quietable(require('electron').Notification || class { show() {} });
 const jwt = require('jsonwebtoken');
 const getmac = require('getmac');
 const { isEqual } = require('lodash');
@@ -117,6 +118,11 @@ var iceRegistry = null;
 var contentServer = null;
 var nodeRoles = null;
 var signalingClient = null;
+const stateListeners = [];
+
+function notifyState() {
+  for (const listener of stateListeners) listener();
+}
 
 function startStopP2P() {
   if (p2pRunning) {
@@ -129,20 +135,20 @@ function startStopP2P() {
       httpserver = null;
     }
     if (signalingClient) signalingClient.stop();
-    if (nodeRoles) nodeRoles.stop();
     if (contentServer) contentServer.destroy();
     if (connectionManager) connectionManager.destroy();
     if (iceRegistry) iceRegistry.stopHealthChecks();
     if (webrtcRelay) webrtcRelay.destroy();
     if (apiClient) apiClient.disconnect();
     signalingClient = null;
-    nodeRoles = null;
     contentServer = null;
     connectionManager = null;
     iceRegistry = null;
     webrtcRelay = null;
     apiClient = null;
     p2pRunning = false;
+    stopHeartbeat();
+    notifyState();
   } else {
     retries = 0;
     retriesTunnel = 0;
@@ -156,6 +162,8 @@ async function startP2PService (){
     test.body = "Peer-to-peer communications starting up. Setting up relay connection and HTTP server to provide your movies and TV shows via the DBlockbuster gateway.";
     test.show();
     p2pRunning = true;
+    configjson = setup();
+    notifyState();
 
     const relayMode = configjson.relay_mode || 'auto';
 
@@ -217,28 +225,7 @@ async function startP2PService (){
     httpserver = app.listen(configjson.http_port || 2097, configjson.http_host || '127.0.0.1');
     httpserver.on('error', (err) => console.log('HTTP server error:', err.message));
 
-    // Optional infrastructure roles: this provider can act as a STUN node / signaling gateway
-    nodeRoles = new NodeRoles(configjson.node_roles || {});
-    nodeRoles.on('role-error', ({ role, error }) => console.log('Node role error:', role, error));
-    try {
-      await nodeRoles.start();
-    } catch (err) {
-      console.log('Failed to start node roles:', err.message);
-    }
-
-    // Reach viewers through signaling gateways (user-run and/or built-in public fallbacks)
-    const gatewayUrls = (configjson.signaling_gateways || []).filter(u => typeof u === 'string');
-    if (nodeRoles.signaling) gatewayUrls.push('ws://127.0.0.1:' + nodeRoles.signaling.port);
-    if (gatewayUrls.length > 0 && relayMode !== 'cloudflared') {
-      signalingClient = new SignalingClient(webrtcRelay, {
-        urls: gatewayUrls,
-        peerId: configjson.providerId,
-        meta: { name: configjson.providerUsername, capabilities: ['video-stream', ...nodeRoles.getCapabilities()] }
-      });
-      signalingClient.on('registered', ({ url, peerId }) => console.log('Registered with signaling gateway:', url, peerId));
-      signalingClient.on('gateway-error', ({ url, error }) => console.log('Signaling gateway error:', url, error));
-      signalingClient.start();
-    }
+    refreshSignaling();
 
     if (configjson.api_enabled) {
       apiClient = new GatewayAPIClient({
@@ -250,7 +237,7 @@ async function startP2PService (){
         domain: configjson.domain,
         port: 443,
         publicKey: nodeKeyPair.publicKey,
-        capabilities: ['video-stream', relayMode, `ice-${configjson.ice_mode || 'auto'}`, 'stun', 'turn', ...nodeRoles.getCapabilities()]
+        capabilities: ['video-stream', relayMode, `ice-${configjson.ice_mode || 'auto'}`, 'stun', 'turn', ...(nodeRoles ? nodeRoles.getCapabilities() : [])]
       });
       if (contentList.length > 0) {
         await apiClient.announceContent(contentList);
@@ -277,6 +264,107 @@ const nodeKeyPair = crypto.generateKeyPairSync('rsa', {
   publicKeyEncoding: { type: 'spki', format: 'pem' },
   privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
 });
+
+// ---- Network provider (infrastructure) and the WebRTC side of the media provider
+
+/** (Re)connects the media provider to the signaling gateways viewers use. */
+function refreshSignaling() {
+  if (signalingClient) signalingClient.stop();
+  signalingClient = null;
+  if (!p2pRunning || !webrtcRelay) return;
+  if (configjson.webrtc_enabled === false || configjson.relay_mode === 'cloudflared') return;
+  const urls = (configjson.signaling_gateways || []).filter(u => typeof u === 'string' && u);
+  if (nodeRoles && nodeRoles.signaling) urls.push('ws://127.0.0.1:' + nodeRoles.signaling.port);
+  if (urls.length === 0) return;
+  signalingClient = new SignalingClient(webrtcRelay, {
+    urls: [...new Set(urls)],
+    peerId: configjson.providerId,
+    meta: { name: configjson.providerUsername, capabilities: ['video-stream', ...(nodeRoles ? nodeRoles.getCapabilities() : [])] }
+  });
+  signalingClient.on('registered', ({ url, peerId }) => console.log('Registered with signaling gateway:', url, peerId));
+  signalingClient.on('gateway-error', ({ url, error }) => console.log('Signaling gateway error:', url, error));
+  signalingClient.start();
+}
+
+function createNodeRoles(config) {
+  const network = config.network || {};
+  const roles = new NodeRoles(config.node_roles || {}, {
+    publicAddress: network.public_address,
+    bindHost: network.bind_host,
+    seedGateways: [...(network.seed_gateways || []), ...(config.signaling_gateways || [])].filter(Boolean)
+  });
+  roles.on('role-error', ({ role, error }) => {
+    console.log('Node role error:', role, error);
+    const alert = new Notification();
+    alert.title = 'Could not start ' + role;
+    alert.body = error;
+    alert.show();
+  });
+  return roles;
+}
+
+/** Starts or stops one role and remembers the choice for the next launch. */
+async function setRole(role, on) {
+  const config = setRoleEnabled(role, on);
+  if (!nodeRoles) nodeRoles = createNodeRoles(config);
+  nodeRoles.config[role] = { ...nodeRoles.config[role], ...config.node_roles[role] };
+  let ok = true;
+  if (on) ok = await nodeRoles.startRole(role);
+  else nodeRoles.stopRole(role);
+  if (!ok) setRoleEnabled(role, false);
+  if (role === 'signaling') refreshSignaling();
+  notifyState();
+  return ok;
+}
+
+async function setAllRoles(on) {
+  for (const role of ROLE_NAMES) await setRole(role, on);
+}
+
+/** Applies the saved settings, restarting whatever is running. */
+async function applySettings() {
+  configjson = readConfig();
+  if (nodeRoles) await nodeRoles.stop();
+  nodeRoles = createNodeRoles(configjson);
+  await nodeRoles.start();
+  if (p2pRunning) {
+    startStopP2P();
+    await startP2PService();
+  }
+  notifyState();
+}
+
+async function startNetworkProvider() {
+  if (nodeRoles) return;
+  nodeRoles = createNodeRoles(readConfig());
+  await nodeRoles.start();
+  refreshSignaling();
+  notifyState();
+}
+
+function getServiceStatus() {
+  const config = readConfig();
+  const roles = nodeRoles ? nodeRoles.getStatus() : null;
+  return {
+    media: p2pRunning,
+    webrtc: config.webrtc_enabled !== false,
+    signaling: !!(roles && roles.signaling.running),
+    stun: !!(roles && roles.stun.running),
+    turn: !!(roles && roles.turn.running),
+    advertised: roles ? roles.advertised : [],
+    knownNodes: roles ? roles.knownNodes : 0,
+    notifications: config.notifications !== false
+  };
+}
+
+function setWebRTC(on) {
+  configjson.webrtc_enabled = on;
+  updateConfig(config => { config.webrtc_enabled = on; });
+  refreshSignaling();
+  notifyState();
+}
+
+const onStateChange = listener => stateListeners.push(listener);
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -802,4 +890,7 @@ async function startGateway(){
   }
 }
 
-module.exports = { startStopP2P, s, startP2PService, webrtcRelay, apiClient, connectionManager, iceRegistry, contentServer }
+module.exports = {
+  startStopP2P, s, startP2PService, startNetworkProvider, setRole, setAllRoles, setWebRTC, applySettings,
+  getServiceStatus, onStateChange
+}

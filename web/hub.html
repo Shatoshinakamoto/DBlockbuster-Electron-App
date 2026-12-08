@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DBlockbuster Hub</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 48rem; padding: 0 1rem; background: #1d1e26; color: #eee; }
+    input { width: 100%; box-sizing: border-box; padding: .5rem; margin: .25rem 0 .75rem; }
+    button { padding: .4rem .9rem; cursor: pointer; }
+    li { margin: .4rem 0; }
+    video { width: 100%; margin-top: 1rem; }
+    #status { color: #b9a7ff; }
+  </style>
+</head>
+<body>
+  <h1>DBlockbuster Hub</h1>
+  <label for="seed">Gateway address</label>
+  <input id="seed" placeholder="ws://127.0.0.1:8787">
+  <button id="connect">Find providers</button>
+  <p id="status"></p>
+  <ul id="results"></ul>
+  <video id="player" controls hidden></video>
+
+  <script src="./dblockbuster-hub.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const say = text => { $('status').textContent = text; };
+    let hub;
+
+    $('seed').value = new URLSearchParams(location.search).get('gateway') || '';
+
+    $('connect').onclick = async () => {
+      $('results').replaceChildren();
+      if (hub) hub.close();
+      hub = new DBlockbusterHub({ seeds: [$('seed').value.trim()] });
+      try {
+        say('Connecting...');
+        const network = await hub.connect();
+        const providers = await hub.providers();
+        say(`${network.gateways.length} gateway(s), ${network.nodes.length} listed node(s), ${providers.length} provider(s).`);
+        for (const provider of providers) await show(provider);
+      } catch (err) {
+        say(err.message);
+      }
+    };
+
+    // Names and titles come from other people's machines: only ever set as text.
+    async function show(provider) {
+      let session;
+      try {
+        session = await hub.open(provider);
+        for (const item of await session.list()) {
+          const row = document.createElement('li');
+          const button = document.createElement('button');
+          button.textContent = 'Get';
+          button.onclick = () => get(provider, item);
+          row.append(button, ` ${item.key} (${(item.size / 1048576).toFixed(1)} MB) from ${provider.meta.name || provider.peerId}`);
+          $('results').append(row);
+        }
+      } catch (err) {
+        say(`${provider.meta.name || provider.peerId}: ${err.message}`);
+      } finally {
+        if (session) session.close();
+      }
+    }
+
+    async function get(provider, item) {
+      let session;
+      try {
+        session = await hub.open(provider);
+        const blob = await session.fetch(item.key, (got, size) => say(`${item.key}: ${Math.round(got / size * 100)}%`));
+        $('player').hidden = false;
+        $('player').src = URL.createObjectURL(new Blob([blob], { type: 'video/mp4' }));
+        say(`${item.key}: downloaded ${blob.size} bytes.`);
+      } catch (err) {
+        say(err.message);
+      } finally {
+        if (session) session.close();
+      }
+    }
+  </script>
+</body>
+</html>

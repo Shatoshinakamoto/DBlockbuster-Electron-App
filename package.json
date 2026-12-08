@@ -37,6 +37,7 @@
       "assets",
       "fonts",
       "gui",
+      "web/**/*",
       "lib/**/*",
       "preload.js",
       "eula.json",

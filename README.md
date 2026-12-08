@@ -193,22 +193,30 @@ build/                — App icons and installer assets
 [GPL-3.0](LICENSE)
 
 
-## Running as a network node (decentralized mode)
+## Running as a network provider
 
-Providers can contribute infrastructure so the network needs no hosted servers. Enable roles in `config.json`:
+Besides serving media, the app can run network infrastructure. Each service has its own switch in **Settings → Providing now** and in the tray menu under **Network provider**. All infrastructure is off by default.
 
-```json
-"node_roles": {
-  "stun":      { "enabled": true,  "port": 3478 },
-  "signaling": { "enabled": true,  "port": 8787 },
-  "turn":      { "enabled": false, "port": 3479 }
-},
-"signaling_gateways": ["wss://my-friend.example/signal"]
+| Service | Default port | What it does |
+|---|---|---|
+| WebSocket gateway | TCP 8787 | Introduces viewers to providers and lists the nodes it knows |
+| STUN server | UDP 3478 | Tells peers their public address |
+| TURN relay | UDP 3479 (relay ports 49160-49200) | Carries traffic for peers that cannot connect directly |
+
+**To be found by others**, set **Public IP or domain** in Settings, forward the ports above on your router, and add at least one other gateway under **Other gateways**. Without a public address nothing of yours is listed, and TURN will not start.
+
+**TURN uses your bandwidth.** A listed relay can be used by anyone. It requires a password (generated for you), refuses to reach private or local addresses, and limits connections and speed. Untick **List my TURN relay** to keep it to people you give the password to. Because listed gateways, STUN and TURN servers are announced by other people's machines, treat them as untrusted.
+
+### Browser hub
+
+`web/dblockbuster-hub.js` is a dependency-free browser library (for sites such as Streampal). Starting from one gateway it finds the others, collects their providers and STUN/TURN servers, and fetches files directly over WebRTC. `web/hub.html` is a demo page.
+
+```js
+const hub = new DBlockbusterHub({ seeds: ['wss://gateway.example'] });
+await hub.connect();
+const [{ provider, item }] = await hub.find('movie:603');
+const session = await hub.open(provider);
+const blob = await session.fetch(item.key);
 ```
 
-- **STUN node** — RFC 5389 Binding server over UDP with per-IP rate limiting.
-- **Signaling gateway** — WebSocket gateway that relays WebRTC offers/answers/ICE candidates between viewers and providers (`register`, `list-providers`, `signal`).
-- **WebRTC provider** — answers viewer offers and streams content over a data channel (`list`, `request`, `cancel`; chunks carry SHA-256 hashes). The native peer connection comes from the optional [`node-datachannel`](https://www.npmjs.com/package/node-datachannel) package; run `npm install node-datachannel` to enable it. Without it, `/api/v1/status` reports `webrtc.backend: null` and offers are rejected.
-- **TURN node** — config key reserved, not implemented yet.
-
-The local HTTP API/streaming server now actually listens (default `127.0.0.1:2097`; set `http_port` / `http_host`). New endpoint: `GET /api/v1/node-roles`. `POST /api/v1/webrtc/offer` now returns a real SDP answer.
+A page served over `https` can only reach `wss://` gateways, so put a TLS proxy or tunnel in front of your gateway and set `node_roles.signaling.public_url` to its `wss://` address.
