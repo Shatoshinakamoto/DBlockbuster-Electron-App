@@ -86,6 +86,9 @@ var tray = null;
 var mainWindow;
 var prefix = "/"
 var configJSON;
+var isQuitting = false;
+var providerCount = 0;
+var viewerCount = 0;
 const timer = ms => new Promise(res => setTimeout(res, ms));
 if (process.platform === "win32") {
   prefix = "\\";
@@ -191,7 +194,26 @@ function decrement(){
 }
 
 function quitProcess(){
-  process.exit(0);
+  isQuitting = true;
+  app.quit();
+}
+
+function toggleWindow() {
+  if (mainWindow) {
+    if (mainWindow.isVisible()) {
+      mainWindow.hide();
+    } else {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  }
+}
+
+function updateTrayTooltip() {
+  if (tray) {
+    const p2pStatus = configJSON.websocket ? 'Connected' : 'Disconnected';
+    tray.setToolTip(`DBlockbuster - P2P: ${p2pStatus} | Providers: ${providerCount} | Viewers: ${viewerCount}`);
+  }
 }
 
 function showErrorBox(title, content) {
@@ -397,6 +419,20 @@ function initializeMainGUI() {
       });
     });
 
+    ipcMain.handle('get:providerStats', () => {
+      return { providerCount, viewerCount, p2pEnabled: configJSON.websocket };
+    });
+
+    ipcMain.on('update:providerCount', (_event, count) => {
+      providerCount = count;
+      updateTrayTooltip();
+    });
+
+    ipcMain.on('update:viewerCount', (_event, count) => {
+      viewerCount = count;
+      updateTrayTooltip();
+    });
+
     ipcMain.on('asynchronous-message', (event, arg) => {
       if (arg.startsWith('error:')){
         const message = arg.split(':')[1];
@@ -426,6 +462,13 @@ function initializeMainGUI() {
       }
       tray = new Tray(iconPath);
       let template = [
+        {
+          id: '5',
+          label: 'Show/Hide Window',
+          toolTip: 'Toggle the main window visibility. The app keeps running in the system tray.',
+          click: toggleWindow
+        },
+        { type: 'separator' },
         {
           id: '4',
           label: 'Open GUI',
@@ -463,6 +506,21 @@ function initializeMainGUI() {
       ]
       const ctxMenu = Menu.buildFromTemplate(template);
       tray.setContextMenu(ctxMenu);
+      tray.on('double-click', toggleWindow);
+      updateTrayTooltip();
+
+      win.on('close', (event) => {
+        if (!isQuitting) {
+          event.preventDefault();
+          win.hide();
+          if (process.platform === 'win32') {
+            const minimizeNotif = new Notification();
+            minimizeNotif.title = 'DBlockbuster';
+            minimizeNotif.body = 'App minimized to system tray. Double-click the tray icon to restore.';
+            minimizeNotif.show();
+          }
+        }
+      });
     }
 
     app.on('activate', () => {
@@ -485,6 +543,10 @@ function initializeMainGUI() {
     if (process.platform !== 'darwin') {
       //app.quit()
     }
+  });
+
+  app.on('before-quit', () => {
+    isQuitting = true;
   });
 
   // In this file, you can include the rest of your

@@ -30,7 +30,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   counterValue: (value) => ipcRenderer.send('counter-value', value),
   ipc: ipcRenderer,
   config: configJSON,
-  onAddFile: (value) => ipcRenderer.send('update:addFile', value)
+  onAddFile: (value) => ipcRenderer.send('update:addFile', value),
+  getProviderStats: () => ipcRenderer.invoke('get:providerStats'),
+  updateProviderCount: (count) => ipcRenderer.send('update:providerCount', count),
+  updateViewerCount: (count) => ipcRenderer.send('update:viewerCount', count)
 });
 
 contextBridge.exposeInMainWorld('api', {
@@ -213,7 +216,7 @@ function populateManageEpisodes(id, season){
   refreshManageList();//Last but bot but or bot bot not least we will refresh the manageList() to ensure proper paths and such!
 }
 
-function populateManageEpisode(season){  
+function populateManageEpisode(season){
   const result = getDBr().prepare('SELECT * FROM Providable WHERE Id=? AND Season=?').all(window.manageId, season);
   window.manageEpisode = result[0].Episode;
   const episodeList = document.getElementById('episodeSelector');
@@ -226,5 +229,304 @@ function populateManageEpisode(season){
       episodeList.appendChild(element);
     }
   }
-  refreshManageList();//Last but bot but or bot bot not least we will refresh the manageList() to ensure proper paths and such!
+  refreshManageList();
 }
+
+// ============================================
+// NOTIFICATION HISTORY
+// ============================================
+const notificationHistory = [];
+
+function trackNotification(title, body) {
+  notificationHistory.unshift({
+    title,
+    body,
+    time: new Date().toISOString()
+  });
+  if (notificationHistory.length > 50) notificationHistory.pop();
+  renderNotificationHistory();
+}
+
+function renderNotificationHistory() {
+  const container = document.getElementById('notification-history');
+  if (!container) return;
+  if (notificationHistory.length === 0) {
+    container.innerHTML = '<p style="color:#888;">No notifications yet.</p>';
+    return;
+  }
+  container.innerHTML = notificationHistory.map(n => {
+    const ago = getTimeAgo(new Date(n.time));
+    return `<div class="notif-item">
+      <div><span class="notif-title">${n.title}</span><br><span class="notif-body">${n.body}</span></div>
+      <span class="notif-time">${ago}</span>
+    </div>`;
+  }).join('');
+}
+
+function getTimeAgo(date) {
+  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (seconds < 60) return 'just now';
+  if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
+  if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
+  return Math.floor(seconds / 86400) + 'd ago';
+}
+
+// ============================================
+// STATISTICS API
+// ============================================
+contextBridge.exposeInMainWorld('statsApi', {
+  loadStats: () => loadDatabaseStats(),
+  runIntegrityCheck: () => runIntegrityCheck(),
+  exportDatabase: () => exportDatabase(),
+  importDatabase: () => importDatabase(),
+});
+
+function loadDatabaseStats() {
+  try {
+    const dbr = getDBr();
+    const movieCount = dbr.prepare('SELECT COUNT(DISTINCT Id) as count FROM Movies').get();
+    const tvCount = dbr.prepare('SELECT COUNT(DISTINCT Id) as count FROM TVShows').get();
+    const totalMovieFiles = dbr.prepare('SELECT COUNT(*) as count FROM Movies').get();
+    const totalTvFiles = dbr.prepare('SELECT COUNT(*) as count FROM TVShows').get();
+    const uniqueContent = dbr.prepare('SELECT COUNT(*) as count FROM Providable').get();
+
+    document.getElementById('stat-total-movies').textContent = movieCount.count;
+    document.getElementById('stat-total-tv').textContent = tvCount.count;
+    document.getElementById('stat-total-files').textContent = totalMovieFiles.count + totalTvFiles.count;
+    document.getElementById('stat-unique-content').textContent = uniqueContent.count;
+
+    const qualityCounts = dbr.prepare(
+      'SELECT Quality, COUNT(*) as count FROM Providable GROUP BY Quality'
+    ).all();
+
+    const qualityContainer = document.getElementById('quality-distribution');
+    if (qualityContainer) {
+      const total = qualityCounts.reduce((s, q) => s + q.count, 0) || 1;
+      qualityContainer.innerHTML = qualityCounts.map(q => {
+        const pct = Math.round((q.count / total) * 100);
+        const cls = q.Quality === 'CAM' ? 'cam' : q.Quality === 'SD' ? 'sd' : 'hd';
+        return `<div class="quality-bar-item">
+          <div class="quality-bar-label">${q.Quality}</div>
+          <div class="quality-bar-track">
+            <div class="quality-bar-fill ${cls}" style="width:${pct}%"></div>
+          </div>
+          <div class="quality-bar-count">${q.count} (${pct}%)</div>
+        </div>`;
+      }).join('');
+    }
+  } catch (e) {
+    console.log('Error loading stats:', e);
+  }
+}
+
+function runIntegrityCheck() {
+  try {
+    const dbr = getDBr();
+    const movieFiles = dbr.prepare('SELECT Id, FilePath, Quality FROM Movies').all();
+    const tvFiles = dbr.prepare('SELECT Id, FilePath, Season, Episode, Quality FROM TVShows').all();
+    const allFiles = [...movieFiles.map(f => ({ ...f, type: 'movie' })), ...tvFiles.map(f => ({ ...f, type: 'tv' }))];
+
+    let valid = 0;
+    let missing = 0;
+    const results = [];
+
+    for (const file of allFiles) {
+      const filePath = file.FilePath.toString().replace(/^"(.*)"$/, '$1');
+      const exists = fs.existsSync(filePath);
+      if (exists) {
+        valid++;
+      } else {
+        missing++;
+        results.push({ path: filePath, type: file.type, id: file.Id, quality: file.Quality });
+      }
+    }
+
+    const resultsDiv = document.getElementById('integrity-results');
+    const summaryDiv = document.getElementById('integrity-summary');
+    const listEl = document.getElementById('integrity-list');
+    resultsDiv.style.display = '';
+
+    if (missing === 0) {
+      summaryDiv.className = 'integrity-summary all-good';
+      summaryDiv.textContent = `All ${valid} file paths verified successfully.`;
+      listEl.innerHTML = '';
+    } else {
+      summaryDiv.className = 'integrity-summary has-issues';
+      summaryDiv.textContent = `${missing} missing file(s) out of ${valid + missing} total.`;
+      listEl.innerHTML = results.map(r =>
+        `<li class="missing">[${r.type.toUpperCase()}] ID:${r.id} ${r.quality} - ${r.path}</li>`
+      ).join('');
+    }
+
+    trackNotification('Integrity Check', `${valid} valid, ${missing} missing out of ${valid + missing} files`);
+  } catch (e) {
+    console.log('Integrity check error:', e);
+  }
+}
+
+function exportDatabase() {
+  try {
+    const sourcePath = path.join(homeDirectory, 'DBlockbuster', 'ElectronApp', 'database.sqlite3');
+    const exportPath = path.join(homeDirectory, 'DBlockbuster', 'ElectronApp', 'database_backup_' + Date.now() + '.sqlite3');
+    fs.copyFileSync(sourcePath, exportPath);
+    const statusEl = document.getElementById('backup-status');
+    if (statusEl) statusEl.textContent = 'Exported to: ' + exportPath;
+    trackNotification('Database Export', 'Backup saved to ' + exportPath);
+  } catch (e) {
+    console.log('Export error:', e);
+    const statusEl = document.getElementById('backup-status');
+    if (statusEl) statusEl.textContent = 'Export failed: ' + e.message;
+  }
+}
+
+function importDatabase() {
+  try {
+    const backupDir = path.join(homeDirectory, 'DBlockbuster', 'ElectronApp');
+    const files = fs.readdirSync(backupDir).filter(f => f.startsWith('database_backup_') && f.endsWith('.sqlite3'));
+    if (files.length === 0) {
+      const statusEl = document.getElementById('backup-status');
+      if (statusEl) statusEl.textContent = 'No backup files found in ' + backupDir;
+      return;
+    }
+    files.sort().reverse();
+    const latestBackup = path.join(backupDir, files[0]);
+    const targetPath = path.join(backupDir, 'database.sqlite3');
+    fs.copyFileSync(latestBackup, targetPath);
+    const statusEl = document.getElementById('backup-status');
+    if (statusEl) statusEl.textContent = 'Imported from: ' + files[0] + ' (restart app to apply)';
+    trackNotification('Database Import', 'Restored from ' + files[0]);
+  } catch (e) {
+    console.log('Import error:', e);
+    const statusEl = document.getElementById('backup-status');
+    if (statusEl) statusEl.textContent = 'Import failed: ' + e.message;
+  }
+}
+
+// ============================================
+// SETTINGS API
+// ============================================
+contextBridge.exposeInMainWorld('settingsApi', {
+  saveSettings: () => saveSettings(),
+  resetSettings: () => resetSettings(),
+  loadSettings: () => loadSettingsUI(),
+  checkHealth: () => checkConnectionHealth(),
+  setTheme: (theme) => applyTheme(theme),
+});
+
+function loadSettingsUI() {
+  document.getElementById('setting-gateway').value = configJSON.websocket_gateway || '';
+  document.getElementById('setting-provider-name').value = configJSON.providerUsername || '';
+  document.getElementById('setting-auto-connect').checked = configJSON.websocket || false;
+  document.getElementById('setting-max-files').value = configJSON.maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops || 20;
+  document.getElementById('setting-ice-mode').value = configJSON.ice_mode || 'auto';
+  const savedTheme = localStorage.getItem('db_theme') || 'dark';
+  document.getElementById('setting-theme').value = savedTheme;
+  applyTheme(savedTheme);
+}
+
+function saveSettings() {
+  try {
+    configJSON.websocket_gateway = document.getElementById('setting-gateway').value;
+    configJSON.providerUsername = document.getElementById('setting-provider-name').value;
+    configJSON.websocket = document.getElementById('setting-auto-connect').checked;
+    configJSON.maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops = parseInt(document.getElementById('setting-max-files').value) || 20;
+    configJSON.ice_mode = document.getElementById('setting-ice-mode').value;
+
+    fs.writeFileSync(destinationConfigPath, JSON.stringify(configJSON, null, 2));
+    trackNotification('Settings Saved', 'Configuration updated successfully');
+    alert('Settings saved! Some changes require an app restart.');
+  } catch (e) {
+    console.log('Save settings error:', e);
+    alert('Failed to save settings: ' + e.message);
+  }
+}
+
+function resetSettings() {
+  const defaults = {
+    debug: false,
+    providerUsername: 'Provider',
+    websocket: false,
+    websocket_gateway: 'wss://gateway.dblockbuster.com',
+    maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops: 20,
+    relay_mode: 'auto',
+    ice_mode: 'auto',
+    offline_mode: false,
+    api_base_url: '',
+    api_enabled: true
+  };
+  Object.assign(configJSON, defaults);
+  fs.writeFileSync(destinationConfigPath, JSON.stringify(configJSON, null, 2));
+  loadSettingsUI();
+  trackNotification('Settings Reset', 'All settings restored to defaults');
+}
+
+function applyTheme(theme) {
+  document.body.className = document.body.className.replace(/theme-\w+/g, '').trim();
+  if (theme !== 'dark') {
+    document.body.classList.add('theme-' + theme);
+  }
+  localStorage.setItem('db_theme', theme);
+}
+
+async function checkConnectionHealth() {
+  const setHealth = (id, status, text) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.className = 'health-indicator health-' + status;
+    el.textContent = text;
+  };
+
+  setHealth('health-gateway', 'checking', 'Checking...');
+  setHealth('health-p2p', 'checking', 'Checking...');
+  setHealth('health-tmdb', 'checking', 'Checking...');
+  setHealth('health-db', 'checking', 'Checking...');
+
+  try {
+    getDBr().prepare('SELECT 1').get();
+    setHealth('health-db', 'good', 'Connected');
+  } catch (e) {
+    setHealth('health-db', 'bad', 'Error');
+  }
+
+  if (configJSON.websocket) {
+    setHealth('health-p2p', 'good', 'Enabled');
+  } else {
+    setHealth('health-p2p', 'unknown', 'Disabled');
+  }
+
+  try {
+    const response = await fetch('https://api.themoviedb.org/3/configuration', {
+      method: 'GET',
+      headers: {
+        'authorization': 'Bearer ' + configJSON.tmdbApiToken,
+        'content-type': 'application/json'
+      }
+    });
+    if (response.ok) {
+      setHealth('health-tmdb', 'good', 'Connected');
+    } else {
+      setHealth('health-tmdb', 'bad', 'Error ' + response.status);
+    }
+  } catch (e) {
+    setHealth('health-tmdb', 'bad', 'Unreachable');
+  }
+
+  try {
+    const gwUrl = configJSON.websocket_gateway.replace('wss://', 'https://').replace('ws://', 'http://');
+    const response = await fetch(gwUrl, { method: 'GET', signal: AbortSignal.timeout(5000) });
+    setHealth('health-gateway', 'good', 'Reachable');
+  } catch (e) {
+    setHealth('health-gateway', 'unknown', 'Not checked');
+  }
+
+  trackNotification('Health Check', 'Connection health check completed');
+}
+
+// Load settings and stats on page load
+const originalOnload = window.onload;
+window.onload = function() {
+  if (originalOnload) originalOnload.call(this);
+  loadSettingsUI();
+  loadDatabaseStats();
+  renderNotificationHistory();
+};
