@@ -7,12 +7,7 @@
   "maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops": 20,
   "relay_mode": "auto",
   "ice_mode": "auto",
-  "stun_servers": [
-    "stun:stun.l.google.com:19302",
-    "stun:stun1.l.google.com:19302",
-    "stun:stun2.l.google.com:19302",
-    "stun:stun3.l.google.com:19302"
-  ],
+  "stun_servers": [],
   "turn_servers": [],
   "ice_check_interval": 300000,
   "offline_mode": false,

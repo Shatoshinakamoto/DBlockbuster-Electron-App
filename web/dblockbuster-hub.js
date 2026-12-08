@@ -16,7 +16,20 @@
  *   playback.stop();
  */
 (function (root) {
-  const PUBLIC_STUN = ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.nextcloud.com:443'];
+  // Must match lib/public-ice-servers.json (a test checks this). Pass options.publicIce to override.
+  const PUBLIC_ICE = {
+    stun: [
+      "stun:stun.l.google.com:19302",
+      "stun:stun1.l.google.com:19302",
+      "stun:stun2.l.google.com:19302",
+      "stun:stun3.l.google.com:19302",
+      "stun:stun4.l.google.com:19302",
+      "stun:stun.cloudflare.com:3478",
+      "stun:stun.voip.blackberry.com:3478",
+      "stun:stun.nextcloud.com:443"
+],
+    turn: []
+  };
   const MAX_GATEWAYS = 20;
   const TRACKERS = ['wss://tracker.openwebtorrent.com', 'wss://tracker.webtorrent.dev'];
   const PIECE = 512 * 1024;
@@ -229,6 +242,7 @@
     constructor(options = {}) {
       this.seeds = options.seeds || [];
       this.extraIceServers = options.iceServers || null;
+      this.publicIce = options.publicIce || PUBLIC_ICE;
       this.timeout = options.timeout || 10000;
       this.relayOnly = !!options.relayOnly;
       this.gateways = new Map();
@@ -350,7 +364,8 @@
       if (this.extraIceServers) return this.extraIceServers;
       const found = [...this.nodes.values()].filter(n => n.kind !== 'gateway').slice(0, 6);
       return [
-        { urls: PUBLIC_STUN },
+        { urls: this.publicIce.stun },
+        ...this.publicIce.turn,
         ...found.map(n => n.kind === 'turn' ? { urls: n.url, username: n.username, credential: n.credential } : { urls: n.url })
       ];
     }
@@ -472,5 +487,6 @@
     }
   }
 
+  DBlockbusterHub.PUBLIC_ICE = PUBLIC_ICE;
   root.DBlockbusterHub = DBlockbusterHub;
 })(typeof window !== 'undefined' ? window : globalThis);
