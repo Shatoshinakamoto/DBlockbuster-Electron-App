@@ -6,6 +6,7 @@ const path = require('node:path');
 const { DBr, DB, getDB, getDBr, updateMovieFileIndex, updateTVShowFileIndex } = require('./lib/db.js');
 const { isElementEmpty, toggleVisibility, removePath, refreshManageList, guiDoubleCheck } = require('./lib/utils.js');
 const { populateStatus } = require('./lib/status.js');
+const { readConfig, updateConfig } = require('./lib/settings.js');
 window.db = DB;
 window.dbr = DBr;
 window.getDbr = getDBr();
@@ -413,7 +414,83 @@ contextBridge.exposeInMainWorld('settingsApi', {
   setTheme: (theme) => applyTheme(theme),
 });
 
+const lines = text => text.split(/[\s,]+/).filter(Boolean);
+const portValue = (id, fallback) => {
+  const n = parseInt(document.getElementById(id).value, 10);
+  return n > 0 && n < 65536 ? n : fallback;
+};
+
+function loadNetworkSettings() {
+  const roles = configJSON.node_roles || {};
+  const network = configJSON.network || {};
+  const field = id => document.getElementById(id);
+  field('setting-notifications').checked = configJSON.notifications !== false;
+  field('setting-public-discovery').checked = configJSON.public_discovery !== false;
+  field('setting-port-mapping').checked = configJSON.auto_port_mapping === true;
+  field('setting-gateway-url').value = (roles.signaling || {}).public_url || '';
+  field('setting-media-autostart').checked = configJSON.media_autostart === true;
+  field('setting-public-address').value = network.public_address || '';
+  field('setting-seed-gateways').value = (configJSON.signaling_gateways || []).join('\n');
+  field('setting-signaling-port').value = (roles.signaling || {}).port || 8787;
+  field('setting-stun-port').value = (roles.stun || {}).port || 3478;
+  field('setting-turn-port').value = (roles.turn || {}).port || 3479;
+  field('setting-turn-advertise').checked = (roles.turn || {}).advertise !== false;
+  field('setting-turn-limit').value = Math.round(((roles.turn || {}).max_bytes_per_second || 4194304) / 1048576);
+}
+
+function collectNetworkSettings(config) {
+  const field = id => document.getElementById(id);
+  const roles = (config.node_roles = config.node_roles || {});
+  config.notifications = field('setting-notifications').checked;
+  config.public_discovery = field('setting-public-discovery').checked;
+  config.auto_port_mapping = field('setting-port-mapping').checked;
+  config.media_autostart = field('setting-media-autostart').checked;
+  config.network = { ...(config.network || {}), public_address: field('setting-public-address').value.trim() };
+  config.signaling_gateways = lines(field('setting-seed-gateways').value).filter(u => /^wss?:\/\//.test(u));
+  const gatewayUrl = field('setting-gateway-url').value.trim();
+  roles.signaling = {
+    ...(roles.signaling || {}),
+    port: portValue('setting-signaling-port', 8787),
+    public_url: /^wss?:\/\//.test(gatewayUrl) ? gatewayUrl : ''
+  };
+  roles.stun = { ...(roles.stun || {}), port: portValue('setting-stun-port', 3478) };
+  roles.turn = {
+    ...(roles.turn || {}),
+    port: portValue('setting-turn-port', 3479),
+    advertise: field('setting-turn-advertise').checked,
+    max_bytes_per_second: Math.max(1, parseInt(field('setting-turn-limit').value, 10) || 4) * 1048576
+  };
+}
+
+function renderServices(status) {
+  for (const name of ['media', 'webrtc', 'signaling', 'stun', 'turn']) {
+    const box = document.getElementById('service-' + name);
+    if (box) box.checked = status[name];
+  }
+  const summary = document.getElementById('service-summary');
+  if (summary) {
+    const found = status.discovery
+      ? 'Findable through ' + status.discovery.trackers + ' public tracker(s), no open ports needed. '
+      : 'Not on the public network. ';
+    summary.textContent = found + (status.advertised.length
+      ? 'Also offering ' + status.advertised.join(', ') + ' (others can use these only if the ports are open).'
+      : '');
+  }
+}
+
+ipcRenderer.on('services:changed', (_event, status) => {
+  Object.assign(configJSON, readConfig());
+  renderServices(status);
+});
+
+contextBridge.exposeInMainWorld('servicesApi', {
+  set: async (target, on) => renderServices(await ipcRenderer.invoke('services:set', target, on)),
+});
+
 function loadSettingsUI() {
+  Object.assign(configJSON, readConfig());
+  loadNetworkSettings();
+  ipcRenderer.invoke('services:get').then(renderServices).catch(() => {});
   document.getElementById('setting-gateway').value = configJSON.websocket_gateway || '';
   document.getElementById('setting-provider-name').value = configJSON.providerUsername || '';
   document.getElementById('setting-auto-connect').checked = configJSON.websocket || false;
@@ -426,15 +503,18 @@ function loadSettingsUI() {
 
 function saveSettings() {
   try {
-    configJSON.websocket_gateway = document.getElementById('setting-gateway').value;
-    configJSON.providerUsername = document.getElementById('setting-provider-name').value;
-    configJSON.websocket = document.getElementById('setting-auto-connect').checked;
-    configJSON.maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops = parseInt(document.getElementById('setting-max-files').value) || 20;
-    configJSON.ice_mode = document.getElementById('setting-ice-mode').value;
+    Object.assign(configJSON, updateConfig(config => {
+      config.websocket_gateway = document.getElementById('setting-gateway').value;
+      config.providerUsername = document.getElementById('setting-provider-name').value;
+      config.websocket = document.getElementById('setting-auto-connect').checked;
+      config.maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops = parseInt(document.getElementById('setting-max-files').value) || 20;
+      config.ice_mode = document.getElementById('setting-ice-mode').value;
+      collectNetworkSettings(config);
+    }));
+    ipcRenderer.invoke('settings:apply');
 
-    fs.writeFileSync(destinationConfigPath, JSON.stringify(configJSON, null, 2));
     trackNotification('Settings Saved', 'Configuration updated successfully');
-    alert('Settings saved! Some changes require an app restart.');
+    alert('Settings saved and applied.');
   } catch (e) {
     console.log('Save settings error:', e);
     alert('Failed to save settings: ' + e.message);
@@ -454,8 +534,8 @@ function resetSettings() {
     api_base_url: '',
     api_enabled: true
   };
-  Object.assign(configJSON, defaults);
-  fs.writeFileSync(destinationConfigPath, JSON.stringify(configJSON, null, 2));
+  Object.assign(configJSON, updateConfig(config => Object.assign(config, defaults)));
+  ipcRenderer.invoke('settings:apply');
   loadSettingsUI();
   trackNotification('Settings Reset', 'All settings restored to defaults');
 }

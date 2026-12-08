@@ -24,7 +24,7 @@
     "ws": "^8.14.2"
   },
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "node --test --test-timeout=60000 test/*.test.js",
     "postinstall": "electron-builder install-app-deps",
     "start": "electron .",
     "pack": "electron-builder --dir",
@@ -37,6 +37,7 @@
       "assets",
       "fonts",
       "gui",
+      "web/**/*",
       "lib/**/*",
       "preload.js",
       "eula.json",

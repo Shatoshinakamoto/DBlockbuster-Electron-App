@@ -24,7 +24,7 @@ describe('IceServerRegistry', () => {
   });
 
   describe('getServersForMode', () => {
-    const reg = new IceServerRegistry();
+    const reg = new IceServerRegistry({ turn_servers: [{ urls: 'turn:custom:3478', username: 'u', credential: 'c' }] });
 
     it('returns empty for P2P mode', () => {
       assert.deepEqual(reg.getServersForMode(ICE_MODES.P2P), []);
@@ -117,8 +117,7 @@ describe('prebundled servers', () => {
     assert.ok(PREBUNDLED_STUN_SERVERS.every(s => s.startsWith('stun:')));
   });
 
-  it('has TURN servers with credentials', () => {
-    assert.ok(PREBUNDLED_TURN_SERVERS.length >= 1);
-    assert.ok(PREBUNDLED_TURN_SERVERS.every(s => s.urls && s.username && s.credential));
+  it('ships no built-in TURN server: relays are found on the network or configured', () => {
+    assert.deepEqual(PREBUNDLED_TURN_SERVERS, []);
   });
 });

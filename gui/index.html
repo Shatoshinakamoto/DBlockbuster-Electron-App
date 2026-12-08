@@ -610,6 +610,87 @@
           <button class="settings-btn" onclick="window.settingsApi.checkHealth()" style="margin-top:1em;">Check Health</button>
         </div>
 
+        <div class="settings-group">
+          <h3>Providing now</h3>
+          <div class="settings-field">
+            <label for="service-media">Media provider (movies &amp; TV)</label>
+            <input type="checkbox" id="service-media" class="settings-checkbox" onchange="window.servicesApi.set('media', this.checked)">
+          </div>
+          <div class="settings-field">
+            <label for="service-webrtc">WebRTC connections</label>
+            <input type="checkbox" id="service-webrtc" class="settings-checkbox" onchange="window.servicesApi.set('webrtc', this.checked)">
+          </div>
+          <div class="settings-field">
+            <label for="service-signaling">WebSocket gateway</label>
+            <input type="checkbox" id="service-signaling" class="settings-checkbox" onchange="window.servicesApi.set('signaling', this.checked)">
+          </div>
+          <div class="settings-field">
+            <label for="service-stun">STUN server</label>
+            <input type="checkbox" id="service-stun" class="settings-checkbox" onchange="window.servicesApi.set('stun', this.checked)">
+          </div>
+          <div class="settings-field">
+            <label for="service-turn">TURN relay (uses your bandwidth)</label>
+            <input type="checkbox" id="service-turn" class="settings-checkbox" onchange="window.servicesApi.set('turn', this.checked)">
+          </div>
+          <p id="service-summary"></p>
+        </div>
+
+        <div class="settings-group">
+          <h3>Network provider</h3>
+          <div class="settings-field">
+            <label for="setting-public-address">Public IP or domain</label>
+            <input id="setting-public-address" class="settings-input" type="text" placeholder="found automatically if empty">
+          </div>
+          <div class="settings-field">
+            <label for="setting-gateway-url">Gateway tunnel address (optional)</label>
+            <input id="setting-gateway-url" class="settings-input" type="text" placeholder="wss://your-tunnel.example">
+          </div>
+          <div class="settings-field">
+            <label for="setting-public-discovery">Findable on the public network (shows your IP to peers)</label>
+            <input type="checkbox" id="setting-public-discovery" class="settings-checkbox">
+          </div>
+          <div class="settings-field">
+            <label for="setting-port-mapping">Open router ports automatically (UPnP)</label>
+            <input type="checkbox" id="setting-port-mapping" class="settings-checkbox">
+          </div>
+          <div class="settings-field">
+            <label for="setting-seed-gateways">Other gateways (one per line)</label>
+            <textarea id="setting-seed-gateways" class="settings-input" rows="3" placeholder="wss://gateway.example"></textarea>
+          </div>
+          <div class="settings-field">
+            <label for="setting-signaling-port">Gateway port (TCP)</label>
+            <input id="setting-signaling-port" class="settings-input" type="number" min="1" max="65535">
+          </div>
+          <div class="settings-field">
+            <label for="setting-stun-port">STUN port (UDP)</label>
+            <input id="setting-stun-port" class="settings-input" type="number" min="1" max="65535">
+          </div>
+          <div class="settings-field">
+            <label for="setting-turn-port">TURN port (UDP)</label>
+            <input id="setting-turn-port" class="settings-input" type="number" min="1" max="65535">
+          </div>
+          <div class="settings-field">
+            <label for="setting-turn-limit">TURN limit per connection (MB/s)</label>
+            <input id="setting-turn-limit" class="settings-input" type="number" min="1" max="100">
+          </div>
+          <div class="settings-field">
+            <label for="setting-turn-advertise">List my TURN relay so others can use it</label>
+            <input type="checkbox" id="setting-turn-advertise" class="settings-checkbox">
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h3>Startup and notifications</h3>
+          <div class="settings-field">
+            <label for="setting-media-autostart">Start media provider on launch</label>
+            <input type="checkbox" id="setting-media-autostart" class="settings-checkbox">
+          </div>
+          <div class="settings-field">
+            <label for="setting-notifications">Desktop notifications</label>
+            <input type="checkbox" id="setting-notifications" class="settings-checkbox">
+          </div>
+        </div>
+
         <div class="settings-actions">
           <button class="settings-btn" onclick="window.settingsApi.saveSettings()">Save Settings</button>
           <button class="settings-btn settings-btn-secondary" onclick="window.settingsApi.resetSettings()">Reset to Defaults</button>

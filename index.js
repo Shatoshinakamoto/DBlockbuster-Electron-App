@@ -1,5 +1,6 @@
 const debug = false;
-const { startStopP2P, s, startP2PService } = require('./index2.js');
+const services = require('./index2.js');
+const { startStopP2P, s, startP2PService } = services;
 const ogCryptoConsole = console.log;
 console.log = (...logs) => {
   if (logs.length === 1){
@@ -74,7 +75,7 @@ const fs = require('node:fs');
 const os = require('os');
 const electron = require('electron');
 const axios = require('axios');
-const { app, BrowserView, BrowserWindow, ipcMain, dialog, Notification } = require('electron');
+const { app, BrowserView, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('node:path');
 const { config } = require('node:process');
 const Tray = electron.Tray;
@@ -84,6 +85,8 @@ const iconPath = path.join(baseDir, 'gui/assets/logos/TabLogo.png');
 const logoIconPath = path.join(baseDir, 'gui/assets/logos/Logo.png');
 const { DB, DBr, checkProvidable } = require(path.join(baseDir, 'lib/db.js'));
 const Menu = electron.Menu;
+const { readConfig, updateConfig, quietable } = require(path.join(baseDir, 'lib/settings.js'));
+const Notification = quietable(electron.Notification);
 var tray = null;
 var mainWindow;
 var prefix = "/"
@@ -176,14 +179,6 @@ function addFile(obj){
   console.log(obj);
 }
 
-function increment(){
-  mainWindow.webContents.send('update-counter', 1);
-}
-
-function decrement(){
-  mainWindow.webContents.send('update-counter', -1);
-}
-
 function quitProcess(){
   isQuitting = true;
   app.quit();
@@ -202,8 +197,53 @@ function toggleWindow() {
 
 function updateTrayTooltip() {
   if (tray) {
-    const p2pStatus = configJSON.websocket ? 'Connected' : 'Disconnected';
-    tray.setToolTip(`DBlockbuster - P2P: ${p2pStatus} | Providers: ${providerCount} | Viewers: ${viewerCount}`);
+    const status = services.getServiceStatus();
+    const roles = ['signaling', 'stun', 'turn'].filter(r => status[r]).length;
+    tray.setToolTip(`DBlockbuster - Media: ${status.media ? 'on' : 'off'} | Network roles: ${roles} | Viewers: ${viewerCount}`);
+  }
+}
+
+function buildTrayMenu() {
+  const status = services.getServiceStatus();
+  const roleItem = (role, label) => ({
+    label, type: 'checkbox', checked: status[role],
+    click: item => services.setRole(role, item.checked)
+  });
+  return Menu.buildFromTemplate([
+    { label: 'Show/Hide Window', click: toggleWindow },
+    { label: 'Open GUI', click: openGUI },
+    { type: 'separator' },
+    { label: status.media ? 'Stop media provider (movies & TV)' : 'Start media provider (movies & TV)', click: startStopP2P },
+    {
+      label: 'Network provider',
+      submenu: [
+        { label: 'Start all', click: () => services.setAllRoles(true) },
+        { label: 'Stop all', click: () => services.setAllRoles(false) },
+        { type: 'separator' },
+        { label: 'WebRTC connections', type: 'checkbox', checked: status.webrtc, click: item => services.setWebRTC(item.checked) },
+        roleItem('signaling', 'WebSocket gateway'),
+        roleItem('stun', 'STUN server'),
+        roleItem('turn', 'TURN relay')
+      ]
+    },
+    { type: 'separator' },
+    {
+      label: 'Notifications', type: 'checkbox', checked: status.notifications,
+      click: item => { updateConfig(c => { c.notifications = item.checked; }); refreshTray(); }
+    },
+    { type: 'separator' },
+    { label: 'Quit', click: quitProcess }
+  ]);
+}
+
+function refreshTray() {
+  configJSON = readConfig();
+  if (tray && !tray.isDestroyed()) {
+    tray.setContextMenu(buildTrayMenu());
+    updateTrayTooltip();
+  }
+  for (const win of BrowserWindow.getAllWindows()) {
+    win.webContents.send('services:changed', services.getServiceStatus());
   }
 }
 
@@ -426,6 +466,24 @@ function initializeMainGUI() {
       return { providerCount, viewerCount, p2pEnabled: configJSON.websocket };
     });
 
+    ipcMain.handle('services:get', () => services.getServiceStatus());
+    ipcMain.handle('services:set', async (_event, target, on) => {
+      if (target === 'media') {
+        if (services.getServiceStatus().media !== !!on) startStopP2P();
+      } else if (target === 'network') {
+        await services.setAllRoles(!!on);
+      } else if (target === 'webrtc') {
+        services.setWebRTC(!!on);
+      } else if (['signaling', 'stun', 'turn'].includes(target)) {
+        await services.setRole(target, !!on);
+      }
+      return services.getServiceStatus();
+    });
+    ipcMain.handle('settings:apply', async () => {
+      await services.applySettings();
+      refreshTray();
+    });
+
     ipcMain.on('update:providerCount', (_event, count) => {
       providerCount = count;
       updateTrayTooltip();
@@ -460,55 +518,13 @@ function initializeMainGUI() {
 
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
-      if (configJSON.websocket === true){
+      services.onStateChange(refreshTray);
+      services.startNetworkProvider();
+      if (configJSON.websocket === true || configJSON.media_autostart === true){
       startP2PService();
       }
       tray = new Tray(iconPath);
-      let template = [
-        {
-          id: '5',
-          label: 'Show/Hide Window',
-          toolTip: 'Toggle the main window visibility. The app keeps running in the system tray.',
-          click: toggleWindow
-        },
-        { type: 'separator' },
-        {
-          id: '4',
-          label: 'Open GUI',
-          toolTip: 'This will open the Browser GUI incase you closed it and dont want to restart the whole application you can just click this...',
-          click: openGUI
-        },
-        { type: 'separator' },
-        {
-          id: '3',
-          label: 'Start/Stop P2P',
-          toolTip: 'Start or Stop the Peer 2 Peer protocol listener this will stop you forwarding your file locations to the peers via the event source server.',
-          click: startStopP2P
-        },
-        { type: 'separator' },
-        {
-          id: '2',
-          label: 'Quit',
-          toolTip: 'Closes out the whole application this includes the Tray as well along with the GUI Window',
-          click: quitProcess
-        },
-        { type: 'separator' },
-        {
-          id:'1',
-          label: 'Increment',
-          toolTip: 'Increment the counter in the website utilizng the backend nodejs Runetime!',
-          click: increment
-        },
-        { type: 'separator' },
-        {
-          id:'0',
-          label: 'Decrement',
-          toolTip: 'Decrement the counter in the website utilizng the backend nodejs Runetime!',
-          click: decrement
-        }
-      ]
-      const ctxMenu = Menu.buildFromTemplate(template);
-      tray.setContextMenu(ctxMenu);
+      tray.setContextMenu(buildTrayMenu());
       tray.on('double-click', toggleWindow);
       updateTrayTooltip();
     }
