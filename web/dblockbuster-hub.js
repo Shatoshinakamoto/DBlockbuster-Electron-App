@@ -89,11 +89,26 @@
     }
 
     fetch(contentKey, onProgress) {
+      return this.readRange(contentKey, undefined, undefined, onProgress).then(r => r.blob);
+    }
+
+    /**
+     * Reads bytes start..end (inclusive; omit both for the whole file).
+     * Resolves {blob, size, start, end} where size is the full file size.
+     * onData(arrayBuffer) fires per verified piece so callers can stream.
+     */
+    readRange(contentKey, start, end, onProgress, onData) {
       const requestId = String(++this.nextId);
       return new Promise((resolve, reject) => {
-        this.transfers.set(requestId, { resolve, reject, parts: [], received: 0, size: 0, onProgress });
-        this.channel.send(JSON.stringify({ type: 'request', requestId, contentKey }));
+        this.transfers.set(requestId, { resolve, reject, parts: [], received: 0, size: 0, total: 0, range: null, onProgress, onData });
+        const request = { type: 'request', requestId, contentKey };
+        if (start !== undefined) { request.start = start; if (end !== undefined) request.end = end; }
+        this.channel.send(JSON.stringify(request));
       });
+    }
+
+    cancel(requestId) {
+      this.channel.send(JSON.stringify({ type: 'cancel', requestId }));
     }
 
     async _onMessage(data) {
@@ -112,7 +127,8 @@
         }
         transfer.parts.push(data);
         transfer.received += data.byteLength;
-        if (transfer.onProgress) transfer.onProgress(transfer.received, transfer.size);
+        if (transfer.onData) transfer.onData(data);
+        if (transfer.onProgress) transfer.onProgress(transfer.received, transfer.total || transfer.size);
         return;
       }
       const msg = JSON.parse(data);
@@ -123,7 +139,11 @@
       }
       const transfer = this.transfers.get(msg.requestId);
       if (!transfer) return;
-      if (msg.type === 'meta') transfer.size = msg.size;
+      if (msg.type === 'meta') {
+        transfer.size = msg.size;
+        transfer.range = msg.start === undefined ? null : { start: msg.start, end: msg.end };
+        transfer.total = msg.start === undefined ? msg.size : msg.end - msg.start + 1;
+      }
       if (msg.type === 'chunk') this.chunk = msg;
       if (msg.type === 'error') {
         this.transfers.delete(msg.requestId);
@@ -131,8 +151,13 @@
       }
       if (msg.type === 'end') {
         this.transfers.delete(msg.requestId);
-        if (transfer.received !== transfer.size) return transfer.reject(new Error('File arrived incomplete'));
-        transfer.resolve(new Blob(transfer.parts));
+        if (transfer.received !== (transfer.total || transfer.size)) return transfer.reject(new Error('File arrived incomplete'));
+        transfer.resolve({
+          blob: new Blob(transfer.parts),
+          size: transfer.size,
+          start: transfer.range ? transfer.range.start : 0,
+          end: transfer.range ? transfer.range.end : transfer.size - 1
+        });
       }
     }
 
