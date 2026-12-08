@@ -78,9 +78,11 @@ const { app, BrowserView, BrowserWindow, ipcMain, dialog, Notification } = requi
 const path = require('node:path');
 const { config } = require('node:process');
 const Tray = electron.Tray;
-const iconPath = path.join(path.dirname(process.execPath), 'gui/assets/logos/TabLogo.png');
-const logoIconPath = path.join(path.dirname(process.execPath), 'gui/assets/logos/Logo.png');
-const { DB, DBr, checkProvidable } = require(path.join(path.dirname(process.execPath), 'lib/db.js'));
+// Bundled files sit next to the executable when packaged, next to this file under `npm start`.
+const baseDir = fs.existsSync(path.join(path.dirname(process.execPath), 'lib')) ? path.dirname(process.execPath) : __dirname;
+const iconPath = path.join(baseDir, 'gui/assets/logos/TabLogo.png');
+const logoIconPath = path.join(baseDir, 'gui/assets/logos/Logo.png');
+const { DB, DBr, checkProvidable } = require(path.join(baseDir, 'lib/db.js'));
 const Menu = electron.Menu;
 var tray = null;
 var mainWindow;
@@ -94,7 +96,7 @@ if (process.platform === "win32") {
   prefix = "\\";
 }
 // Your bundled application directory
-const appDirectory = path.join(path.dirname(process.execPath));
+const appDirectory = baseDir;
 
 // Function to copy files to a destination directory
 function copyFile(source, destination) {
@@ -119,8 +121,6 @@ function setupFiles() {
   const destinationConfigPath = path.join(destinationDirectory, 'config.json');
   const sourceEulaPath = path.join(appDirectory, 'eula.json');
   const destinationEulaPath = path.join(destinationDirectory, 'eula.json');
-  const sourceDBPath = path.join(appDirectory, 'database.sqlite3');
-  const destinationDBPath = path.join(destinationDirectory, 'database.sqlite3');
 
   // Check if config.json already exists in the destination directory
   if (!fs.existsSync(destinationEulaPath)) {
@@ -138,15 +138,6 @@ function setupFiles() {
       console.log('config.json copied successfully!');
   } else {
       console.log('config.json already exists in the destination directory.');
-  }
-
-  // Check if database.sqlite3 already exists in the destination directory
-  if (!fs.existsSync(destinationDBPath)) {
-      // Copy SQLite database files to the destination directory
-      copyFile(sourceDBPath, destinationDBPath);
-      console.log('database.sqlite3 copied successfully!');
-  } else {
-      console.log('database.sqlite3 already exists in the destination directory.');
   }
 
   // Read and parse the config.json file
@@ -171,10 +162,10 @@ function openGUI() {
         devTools: debug,//Disable For Production Release!
         nodeIntegration: true,
         nodeIntegrationInWorker: true,
-        preload: path.join(path.dirname(process.execPath), 'preload.js')
+        preload: path.join(baseDir, 'preload.js')
       }
     })
-    win.loadFile(path.join(path.dirname(process.execPath), 'gui','index.html'));
+    win.loadFile(path.join(baseDir, 'gui','index.html'));
     if (debug){
       win.webContents.openDevTools();
     }
@@ -243,11 +234,23 @@ function initializeMainGUI() {
         devTools: debug, //Disable For Production Release!
         nodeIntegration: true,
         nodeIntegrationInWorker: true,
-        preload: path.join(path.dirname(process.execPath), 'preload.js')
+        preload: path.join(baseDir, 'preload.js')
       }
     });
     mainWindow = win;
-    win.loadFile(path.join(path.dirname(process.execPath), 'gui','index.html'));
+    win.on('close', (event) => {
+      if (!isQuitting) {
+        event.preventDefault();
+        win.hide();
+        if (process.platform === 'win32') {
+          const minimizeNotif = new Notification();
+          minimizeNotif.title = 'DBlockbuster';
+          minimizeNotif.body = 'App minimized to system tray. Double-click the tray icon to restore.';
+          minimizeNotif.show();
+        }
+      }
+    });
+    win.loadFile(path.join(baseDir, 'gui','index.html'));
     win.show();
 
     // Open the DevTools.
@@ -508,19 +511,6 @@ function initializeMainGUI() {
       tray.setContextMenu(ctxMenu);
       tray.on('double-click', toggleWindow);
       updateTrayTooltip();
-
-      win.on('close', (event) => {
-        if (!isQuitting) {
-          event.preventDefault();
-          win.hide();
-          if (process.platform === 'win32') {
-            const minimizeNotif = new Notification();
-            minimizeNotif.title = 'DBlockbuster';
-            minimizeNotif.body = 'App minimized to system tray. Double-click the tray icon to restore.';
-            minimizeNotif.show();
-          }
-        }
-      });
     }
 
     app.on('activate', () => {
@@ -606,10 +596,10 @@ function checkEula(){
       webPreferences: {
         nodeIntegration: true,
         nodeIntegrationInWorker: true,
-        preload: path.join(path.dirname(process.execPath), 'eula_preload.js')
+        preload: path.join(baseDir, 'eula_preload.js')
       }
     });
-    win.loadFile(path.join(path.dirname(process.execPath), 'gui','eula.html'));
+    win.loadFile(path.join(baseDir, 'gui','eula.html'));
     eulaWindow = win;
     // Open the DevTools.
     //win.webContents.openDevTools()

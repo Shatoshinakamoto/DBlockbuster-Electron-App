@@ -11,6 +11,7 @@ const { ContentServer } = require(path.join(baseDir, 'lib/content-server.js'));
 const { NodeRoles } = require(path.join(baseDir, 'lib/node-roles.js'));
 const { SignalingClient } = require(path.join(baseDir, 'lib/signaling-client.js'));
 const express = require('express');
+const { Notification } = require('electron');
 const jwt = require('jsonwebtoken');
 const getmac = require('getmac');
 const { isEqual } = require('lodash');
@@ -773,14 +774,18 @@ async function startGateway(){
       }
     });
 
+    // Without a handler an unreachable gateway is an uncaught exception; 'close' still fires and retries.
+    wsGateway.on('error', (err) => console.log('Gateway connection error:', err.message));
+
     wsGateway.on('close', (event) =>{
       console.log('WebSocket Gateway connection closed');
       stopHeartbeat();
+      if (!p2pRunning) return; // stopped by the user
       if (retries < 10){
         retries = retries + 1;
         var delay = Math.min(1000 * Math.pow(2, retries), 60000);
         console.log('Reconnecting to gateway in ' + delay + 'ms (attempt ' + retries + '/10)');
-        setTimeout(function() { startGateway(); }, delay);
+        setTimeout(function() { if (p2pRunning) startGateway(); }, delay);
       }else{
         console.log('Max retries reached on gateway attempts!');
         return;
