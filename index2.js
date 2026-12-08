@@ -1,7 +1,5 @@
 const path = require('node:path');
-// Everything the app loads is packaged together, so its dependencies resolve.
 const baseDir = __dirname;
-// The folder users can put files in: beside the executable once packaged.
 const userDir = baseDir.includes('app.asar') ? path.dirname(process.execPath) : baseDir;
 const { calculateCombinedHash, calculateCombinedHashScrambled } = require(path.join(baseDir, '/lib/utilities/tCheck.js'));
 const { crypto, WebSocket, s, ss, fs, generateMD5Checksum, homeDirectory} = require(path.join(baseDir, '/lib/utilities/utility.js'));
@@ -132,7 +130,6 @@ var contentServer = null;
 var nodeRoles = null;
 var signalingClient = null;
 const stateListeners = [];
-// Shared by the roles this machine runs and the volunteers it discovers.
 const nodeDirectory = new NodeDirectory();
 var publicNetwork = null;
 let portMapper = null;
@@ -153,12 +150,14 @@ function startStopP2P() {
       httpserver = null;
     }
     if (signalingClient) signalingClient.stop();
+    if (nodeRoles) nodeRoles.stop();
     if (contentServer) contentServer.destroy();
     if (connectionManager) connectionManager.destroy();
     if (iceRegistry) iceRegistry.stopHealthChecks();
     if (webrtcRelay) webrtcRelay.destroy();
     if (apiClient) apiClient.disconnect();
     signalingClient = null;
+    nodeRoles = null;
     contentServer = null;
     connectionManager = null;
     iceRegistry = null;

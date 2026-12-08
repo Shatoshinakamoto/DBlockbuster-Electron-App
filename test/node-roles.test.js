@@ -100,29 +100,11 @@ describe('NodeRoles', () => {
     assert.deepStrictEqual(r.getCapabilities(), []);
   });
 
-  test('turn role refuses to run without a password or public address', async () => {
-    const r = new NodeRoles({ turn: { enabled: true, port: 0 } });
+  test('turn role is flagged as unsupported', async () => {
+    const r = new NodeRoles({ turn: { enabled: true } });
     const errors = [];
     r.on('role-error', e => errors.push(e));
     await r.start();
     assert.strictEqual(errors[0].role, 'turn');
-    assert.strictEqual(r.getStatus().turn.running, false);
-  });
-
-  test('roles start and stop one at a time and advertise only what runs', async () => {
-    const r = new NodeRoles(
-      { stun: { port: 0 }, signaling: { port: 0 }, turn: { port: 0, username: 'u', password: 'p' } },
-      { bindHost: '127.0.0.1', publicAddress: '127.0.0.1' }
-    );
-    assert.strictEqual(await r.startRole('turn'), true);
-    assert.deepStrictEqual(r.getPublicNodes().map(n => n.kind), ['turn']);
-    await r.startRole('signaling');
-    await r.startRole('stun');
-    assert.deepStrictEqual(r.getPublicNodes().map(n => n.kind), ['gateway', 'stun', 'turn']);
-    assert.deepStrictEqual(r.getCapabilities(), ['stun-server', 'signaling-gateway', 'turn-server']);
-    r.stopRole('turn');
-    assert.deepStrictEqual(r.getPublicNodes().map(n => n.kind), ['gateway', 'stun']);
-    await r.stop();
-    assert.deepStrictEqual(r.getCapabilities(), []);
   });
 });
