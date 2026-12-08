@@ -426,6 +426,7 @@ function loadNetworkSettings() {
   const field = id => document.getElementById(id);
   field('setting-notifications').checked = configJSON.notifications !== false;
   field('setting-public-discovery').checked = configJSON.public_discovery !== false;
+  field('setting-port-mapping').checked = configJSON.auto_port_mapping === true;
   field('setting-gateway-url').value = (roles.signaling || {}).public_url || '';
   field('setting-media-autostart').checked = configJSON.media_autostart === true;
   field('setting-public-address').value = network.public_address || '';
@@ -442,6 +443,7 @@ function collectNetworkSettings(config) {
   const roles = (config.node_roles = config.node_roles || {});
   config.notifications = field('setting-notifications').checked;
   config.public_discovery = field('setting-public-discovery').checked;
+  config.auto_port_mapping = field('setting-port-mapping').checked;
   config.media_autostart = field('setting-media-autostart').checked;
   config.network = { ...(config.network || {}), public_address: field('setting-public-address').value.trim() };
   config.signaling_gateways = lines(field('setting-seed-gateways').value).filter(u => /^wss?:\/\//.test(u));

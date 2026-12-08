@@ -205,6 +205,8 @@ Besides serving media, the app can run network infrastructure. Each service has 
 
 **Providing movies and TV needs no open ports.** While the media provider runs, your titles are findable through public WebTorrent trackers and peers connect using public STUN servers. Anyone can see which IP addresses offer a title, as with BitTorrent; untick **Findable on the public network** to opt out.
 
+**Open router ports automatically (UPnP)** in Settings (off by default) opens them for you where the router allows it.
+
 **Running infrastructure for others** does need an open path: forward the ports above (or tunnel the gateway and enter its `wss://` address). Your public address is detected automatically, and nodes that others cannot reach are ignored.
 
 **TURN uses your bandwidth.** A listed relay can be used by anyone. It requires a password (generated for you), refuses to reach private or local addresses, and limits connections and speed. Untick **List my TURN relay** to keep it to people you give the password to. Because listed gateways, STUN and TURN servers are announced by other people's machines, treat them as untrusted.

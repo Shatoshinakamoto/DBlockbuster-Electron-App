@@ -14,6 +14,7 @@ const { NodeDirectory } = require(path.join(baseDir, 'lib/node-directory.js'));
 const { detectPublicAddress } = require(path.join(baseDir, 'lib/reachability.js'));
 const { PREBUNDLED_STUN_SERVERS } = require(path.join(baseDir, 'lib/ice-servers.js'));
 const { NodeRoles, ROLE_NAMES } = require(path.join(baseDir, 'lib/node-roles.js'));
+const { PortMapper } = require(path.join(baseDir, 'lib/port-mapper.js'));
 const { SignalingClient } = require(path.join(baseDir, 'lib/signaling-client.js'));
 const express = require('express');
 const { readConfig, updateConfig, setRoleEnabled, quietable } = require(path.join(baseDir, 'lib/settings.js'));
@@ -126,6 +127,7 @@ const stateListeners = [];
 // Shared by the roles this machine runs and the volunteers it discovers.
 const nodeDirectory = new NodeDirectory();
 var publicNetwork = null;
+let portMapper = null;
 var detectedAddress = '';
 
 function notifyState() {
@@ -188,7 +190,8 @@ async function startP2PService (){
       stun_servers: configjson.stun_servers,
       turn_servers: configjson.turn_servers,
       ice_mode: configjson.ice_mode || 'auto',
-      ice_check_interval: configjson.ice_check_interval
+      ice_check_interval: configjson.ice_check_interval,
+      udp_port: mediaUdpPort(configjson)
     });
     webrtcRelay.on('error', (err) => console.log('WebRTC error:', err.message));
     webrtcRelay.on('connection-closed', ({ peerId }) => console.log('WebRTC peer disconnected:', peerId));
@@ -297,9 +300,42 @@ function refreshSignaling() {
   signalingClient.start();
 }
 
+const MEDIA_UDP_PORT = 49310;
+const mediaUdpPort = config => (config.auto_port_mapping ? config.media_udp_port || MEDIA_UDP_PORT : undefined);
+
+/** With the setting on, opens in the router exactly the ports that running services use. */
+function syncPortMappings(config) {
+  if (!config.auto_port_mapping) {
+    if (portMapper) portMapper.stop();
+    portMapper = null;
+    return;
+  }
+  const wanted = [];
+  if (p2pRunning && config.webrtc_enabled !== false) wanted.push({ protocol: 'UDP', port: mediaUdpPort(config) });
+  if (nodeRoles && nodeRoles.signaling) wanted.push({ protocol: 'TCP', port: nodeRoles.signaling.port });
+  if (nodeRoles && nodeRoles.stun) wanted.push({ protocol: 'UDP', port: nodeRoles.stun.port });
+  if (nodeRoles && nodeRoles.turn) {
+    wanted.push({ protocol: 'UDP', port: nodeRoles.turn.port });
+    for (let port = nodeRoles.turn.minPort; port <= nodeRoles.turn.maxPort; port++) wanted.push({ protocol: 'UDP', port });
+  }
+  if (!portMapper) {
+    if (!wanted.length) return;
+    portMapper = new PortMapper();
+    portMapper.on('mapped', ({ protocol, port }) => console.log('Router port open:', protocol, port));
+    portMapper.on('mapping-error', error => console.log('Router port error:', error));
+    portMapper.externalAddress()
+      .then(external => {
+        if (!external.public) console.log('Your router has no public address of its own (shared by the internet provider), so opening ports will not help.');
+      })
+      .catch(err => console.log('Router port error:', err.message));
+  }
+  portMapper.set(wanted);
+}
+
 /** Joins or leaves the open network to match what is running. */
 function syncPublicNetwork() {
   const config = readConfig();
+  syncPortMappings(config);
   const volunteer = !!(nodeRoles && ROLE_NAMES.some(role => nodeRoles[role]));
   const media = p2pRunning && config.webrtc_enabled !== false;
   if (config.public_discovery === false || (!media && !volunteer)) {
@@ -313,7 +349,7 @@ function syncPublicNetwork() {
       trackers: config.trackers,
       namespace: config.discovery_namespace,
       maxPeers: (config.connections || {}).maxPeers,
-      ice: { stun_servers: config.stun_servers, turn_servers: config.turn_servers, ice_mode: config.ice_mode || 'auto' }
+      ice: { stun_servers: config.stun_servers, turn_servers: config.turn_servers, ice_mode: config.ice_mode || 'auto', udp_port: mediaUdpPort(config) }
     });
     publicNetwork.on('tracker-error', ({ url, error }) => console.log('Tracker error:', url, error));
     publicNetwork.rendezvous.on('tracker-open', ({ url }) => console.log('Listed on tracker:', url));
@@ -750,6 +786,7 @@ async function cleanupAndExit() {
     }
     if (signalingClient) signalingClient.stop();
     if (publicNetwork) publicNetwork.stop();
+    if (portMapper) await portMapper.stop();
     if (nodeRoles) await nodeRoles.stop();
     if (httpserver) httpserver.close();
     if (contentServer) contentServer.destroy();

@@ -33,6 +33,21 @@ Switching on a gateway, STUN or TURN service is enough. The public address is de
 3. File pieces travel over the WebRTC data channel, each with a SHA-256 hash. Trackers and gateways never carry file data.
 4. To watch, a service worker turns the video element's byte-range requests into ranged requests to the provider, so playback starts at once and seeking works. The browser has to decode the format: MP4 (H.264) and WebM are safe; AVI will not play and MKV depends on the browser.
 
+## Opening ports without doing it by hand
+
+An off-by-default setting asks the router (UPnP) to open the ports in use. For a media provider that is one shared UDP port, which lets viewers behind strict routers connect directly. For volunteers it opens their gateway, STUN and TURN ports. It does nothing where the internet provider shares one public address between customers, or where UPnP is switched off.
+
+## Other open-source options
+
+| Option | Why it is or is not used |
+|---|---|
+| WebRTC with WebTorrent trackers | Used: runs in every browser |
+| coturn | A mature open-source TURN server for anyone with a public host; add it under `turn_servers` |
+| libp2p | Reaches browsers over WebRTC too, and still needs a publicly reachable relay |
+| Yggdrasil, Tailscale/Headscale, ZeroTier | Every viewer would have to install software |
+
+No software can join two strictly firewalled machines without some third machine that is publicly reachable.
+
 ## Why not Tor or I2P
 
 A web page cannot open connections into Tor or I2P: browsers have no such transport, and `.onion` addresses do not resolve outside Tor Browser. A provider reachable only that way could not be watched on a website. WebRTC (direct or through TURN) is the path that needs no port forwarding and works in an ordinary browser.
@@ -49,7 +64,7 @@ Titles are listed as hashes of their TMDB ids, which anyone can recompute. Anyon
 | Relaying | Volunteer TURN nodes only | More volunteers; users may add their own TURN account in the config |
 | Trust | Anyone can announce any title or node | Signed node identities, using `@dblockbuster/security` peer authentication |
 | TURN abuse | One long-lived password per relay | Short-lived credentials |
-| Volunteers' routers | Ports must be forwarded by hand | Automatic port mapping (UPnP / PCP) where the router allows it |
+| Routers | UPnP where switched on, otherwise by hand | PCP / NAT-PMP |
 | Playback | One provider per viewing; if it goes offline, playback stops | Switch to another provider holding the same file |
 
 Outside the network itself, TMDB supplies titles and artwork and public STUN servers are used by default. The configuration still names `gateway.dblockbuster.com`, which does not currently resolve and is only contacted when that gateway connection is switched on.
@@ -59,4 +74,4 @@ Outside the network itself, TMDB supplies titles and artwork and public STUN ser
 1. Test between two different networks, including a mobile connection.
 2. Signed identities, then short-lived TURN credentials, before strangers use relays widely.
 3. Remember nodes between restarts.
-4. Port mapping, and switching providers during playback.
+4. Switching providers during playback.
