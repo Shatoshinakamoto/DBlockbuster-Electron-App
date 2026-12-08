@@ -306,6 +306,15 @@ async function refreshSecurityDashboard() {
     renderBarChart('sec-category-bars', data.categoryCounts);
     renderBarChart('sec-action-bars', data.actionCounts);
     renderEventTable(data.recentEvents || []);
+
+    try {
+      const intRes = await fetch(`http://127.0.0.1:${port}/api/v1/file-integrity`);
+      const intData = await intRes.json();
+      setText('sec-integrity-status', intData.enabled ? 'Active' : 'Disabled');
+      setText('sec-integrity-scanned', intData.scanned || 0);
+      setText('sec-integrity-removed', intData.removed || 0);
+      setText('sec-integrity-last', intData.lastRun ? new Date(intData.lastRun).toLocaleTimeString() : 'Never');
+    } catch (_) {}
   } catch (e) {
     const badge = document.getElementById('security-pkg-status');
     if (badge) {
@@ -425,48 +434,64 @@ function loadDatabaseStats() {
   }
 }
 
-function runIntegrityCheck() {
+async function runIntegrityCheck() {
+  const port = configJSON.http_port || 2097;
+  const resultsDiv = document.getElementById('integrity-results');
+  const summaryDiv = document.getElementById('integrity-summary');
+  const listEl = document.getElementById('integrity-list');
+
   try {
-    const dbr = getDBr();
-    const movieFiles = dbr.prepare('SELECT Id, FilePath, Quality FROM Movies').all();
-    const tvFiles = dbr.prepare('SELECT Id, FilePath, Season, Episode, Quality FROM TVShows').all();
-    const allFiles = [...movieFiles.map(f => ({ ...f, type: 'movie' })), ...tvFiles.map(f => ({ ...f, type: 'tv' }))];
-
-    let valid = 0;
-    let missing = 0;
-    const results = [];
-
-    for (const file of allFiles) {
-      const filePath = file.FilePath.toString().replace(/^"(.*)"$/, '$1');
-      const exists = fs.existsSync(filePath);
-      if (exists) {
-        valid++;
-      } else {
-        missing++;
-        results.push({ path: filePath, type: file.type, id: file.Id, quality: file.Quality });
-      }
-    }
-
-    const resultsDiv = document.getElementById('integrity-results');
-    const summaryDiv = document.getElementById('integrity-summary');
-    const listEl = document.getElementById('integrity-list');
+    summaryDiv.className = 'integrity-summary';
+    summaryDiv.textContent = 'Scanning files for malformation...';
     resultsDiv.style.display = '';
 
-    if (missing === 0) {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/file-integrity/scan`, { method: 'POST' });
+    const data = await res.json();
+
+    if (data.removed === 0) {
       summaryDiv.className = 'integrity-summary all-good';
-      summaryDiv.textContent = `All ${valid} file paths verified successfully.`;
+      summaryDiv.textContent = `All ${data.scanned} files verified. No malformed files found.`;
       listEl.innerHTML = '';
     } else {
       summaryDiv.className = 'integrity-summary has-issues';
-      summaryDiv.textContent = `${missing} missing file(s) out of ${valid + missing} total.`;
-      listEl.innerHTML = results.map(r =>
-        `<li class="missing">[${r.type.toUpperCase()}] ID:${r.id} ${r.quality} - ${r.path}</li>`
+      summaryDiv.textContent = `${data.removed} malformed file(s) removed out of ${data.scanned} scanned.`;
+      listEl.innerHTML = (data.errors || []).map(e =>
+        `<li class="missing">${e}</li>`
       ).join('');
     }
 
-    trackNotification('Integrity Check', `${valid} valid, ${missing} missing out of ${valid + missing} files`);
+    trackNotification('Integrity Scan', `${data.scanned} scanned, ${data.removed} malformed removed`);
   } catch (e) {
-    console.log('Integrity check error:', e);
+    try {
+      const dbr = getDBr();
+      const movieFiles = dbr.prepare('SELECT Id, FilePath, Quality FROM Movies').all();
+      const tvFiles = dbr.prepare('SELECT Id, FilePath, Season, Episode, Quality FROM TVShows').all();
+      const allFiles = [...movieFiles.map(f => ({ ...f, type: 'movie' })), ...tvFiles.map(f => ({ ...f, type: 'tv' }))];
+      let valid = 0, missing = 0;
+      const results = [];
+      for (const file of allFiles) {
+        const filePath = file.FilePath.toString().replace(/^"(.*)"$/, '$1');
+        if (fs.existsSync(filePath)) { valid++; } else {
+          missing++;
+          results.push({ path: filePath, type: file.type, id: file.Id, quality: file.Quality });
+        }
+      }
+      resultsDiv.style.display = '';
+      if (missing === 0) {
+        summaryDiv.className = 'integrity-summary all-good';
+        summaryDiv.textContent = `All ${valid} file paths verified successfully.`;
+        listEl.innerHTML = '';
+      } else {
+        summaryDiv.className = 'integrity-summary has-issues';
+        summaryDiv.textContent = `${missing} missing file(s) out of ${valid + missing} total.`;
+        listEl.innerHTML = results.map(r =>
+          `<li class="missing">[${r.type.toUpperCase()}] ID:${r.id} ${r.quality} - ${r.path}</li>`
+        ).join('');
+      }
+      trackNotification('Integrity Check', `${valid} valid, ${missing} missing out of ${valid + missing} files`);
+    } catch (err) {
+      console.log('Integrity check error:', err);
+    }
   }
 }
 

@@ -3,7 +3,7 @@ const baseDir = __dirname;
 const userDir = baseDir.includes('app.asar') ? path.dirname(process.execPath) : baseDir;
 const { calculateCombinedHash, calculateCombinedHashScrambled } = require(path.join(baseDir, '/lib/utilities/tCheck.js'));
 const { crypto, WebSocket, s, ss, fs, generateMD5Checksum, homeDirectory} = require(path.join(baseDir, '/lib/utilities/utility.js'));
-const { getDBr, checkProvidable } = require(path.join(baseDir, 'lib/db.js'));
+const { getDB, getDBr, checkProvidable } = require(path.join(baseDir, 'lib/db.js'));
 const { WebRTCRelay, ICE_MODES } = require(path.join(baseDir, 'lib/webrtc.js'));
 const { GatewayAPIClient } = require(path.join(baseDir, 'lib/api-client.js'));
 const { IceServerRegistry } = require(path.join(baseDir, 'lib/ice-servers.js'));
@@ -23,6 +23,7 @@ const Notification = quietable(require('electron').Notification || class { show(
 const jwt = require('jsonwebtoken');
 const getmac = require('getmac');
 const { isEqual } = require('lodash');
+const { FileIntegrityScanner } = require(path.join(baseDir, 'lib/file-integrity.js'));
 
 let security;
 try { security = require('@dblockbuster/security'); } catch (_) {}
@@ -42,6 +43,7 @@ var retries = 0;
 var retriesTunnel = 0;
 var contentList = [];
 var iceMode = 'auto';
+var fileIntegrityScanner = null;
 
 const ogCryptoConsole = console.log;
 console.log = (...logs) => {
@@ -280,6 +282,16 @@ async function startP2PService (){
     if (configjson.websocket === true){
       startGateway();
     }
+
+    fileIntegrityScanner = new FileIntegrityScanner({
+      db: getDB(),
+      auditLog,
+      scanIntervalMs: parseInt(process.env.INTEGRITY_SCAN_INTERVAL_MS, 10) || 30 * 60 * 1000,
+      onRemoved: ({ type, tmdbId, path: fp, reasons }) => {
+        console.log(`Removed malformed ${type} ${tmdbId}: ${reasons.join(', ')}`);
+      }
+    });
+    fileIntegrityScanner.start();
 }
 ////
 ////
@@ -840,6 +852,18 @@ app.get('/api/v1/security', function(req, res) {
   });
 });
 
+app.get('/api/v1/file-integrity', function(req, res) {
+  if (!fileIntegrityScanner) return res.json({ enabled: false });
+  res.json({ enabled: true, ...fileIntegrityScanner.stats() });
+});
+
+app.post('/api/v1/file-integrity/scan', async function(req, res) {
+  if (!fileIntegrityScanner) return res.status(503).json({ error: 'Scanner not initialized' });
+  fileIntegrityScanner._runScan().then(() => {
+    res.json({ success: true, ...fileIntegrityScanner.stats() });
+  }).catch(e => res.status(500).json({ error: e.message }));
+});
+
 async function cleanupAndExit() {
   try {
     stopHeartbeat();
@@ -855,6 +879,7 @@ async function cleanupAndExit() {
     if (contentServer) contentServer.destroy();
     if (connectionManager) connectionManager.destroy();
     if (iceRegistry) iceRegistry.stopHealthChecks();
+    if (fileIntegrityScanner) fileIntegrityScanner.stop();
     if (webrtcRelay) webrtcRelay.destroy();
     if (apiClient) await apiClient.disconnect();
   } catch(e) {
