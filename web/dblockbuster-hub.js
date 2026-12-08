@@ -253,6 +253,9 @@
       this.peers = new Map(); // providers met through trackers, with their open sessions
       this.offers = new Map();
       this.peerId = newId();
+      // The libp2p route is used when dblockbuster-libp2p.js is loaded too.
+      this.useLibp2p = options.libp2p !== false;
+      this.libp2p = null;
     }
 
     _connectTrackers() {
@@ -269,6 +272,55 @@
           }
         };
       }), this.timeout, url).catch(() => {})));
+    }
+
+    /** Makes one offer, hands it to a route to be answered, and returns the open session. */
+    async _connectVia(exchange) {
+      const pc = new RTCPeerConnection({ iceServers: this.iceServers(), iceTransportPolicy: this.relayOnly ? 'relay' : 'all' });
+      const channel = pc.createDataChannel('dblockbuster');
+      const session = new Session(pc, channel, () => {});
+      const open = new Promise(resolve => { channel.onopen = resolve; });
+      try {
+        await pc.setLocalDescription(await pc.createOffer());
+        await gathered(pc, 4000);
+        const { id, answer } = await exchange({ type: 'offer', sdp: pc.localDescription.sdp });
+        await pc.setRemoteDescription(answer);
+        await withTimeout(open, this.timeout, 'connecting to a provider');
+        return { session, remote: String(id) };
+      } catch (err) {
+        session.close();
+        throw err;
+      }
+    }
+
+    /** Providers found on the public libp2p network. */
+    async _meetLibp2p(topic) {
+      if (!this.libp2p) return [];
+      const met = [];
+      try {
+        const route = await this.libp2p;
+        const peers = await route.find(topic);
+        await Promise.all(peers.map(async peer => {
+          try {
+            const result = await this._connectVia(offer => route.exchange(peer, offer));
+            const entry = await this._keep(result);
+            if (!met.some(p => p.peerId === entry.peerId)) met.push(entry);
+          } catch (_) { /* unreachable from a browser, or gone */ }
+        }));
+      } catch (_) { /* the trackers and gateways still work */ }
+      return met;
+    }
+
+    /** Remembers an open session with a provider, once per provider. */
+    async _keep(result) {
+      const peerId = `rv-${result.remote}`;
+      const known = this.peers.get(peerId);
+      if (known && known.channel.readyState === 'open') result.session.close();
+      else this.peers.set(peerId, result.session);
+      try {
+        for (const node of await this.peers.get(peerId).nodes()) this.nodes.set(`${node.kind} ${node.url}`, node);
+      } catch (_) { /* a peer that lists no nodes is still a provider */ }
+      return { peerId, meta: {}, gateway: null };
     }
 
     /** Offers connections to whoever is listed for a topic and returns those that opened. */
@@ -318,21 +370,19 @@
       });
       const met = [];
       for (const result of opened.filter(Boolean)) {
-        const peerId = `rv-${result.remote}`;
-        const known = this.peers.get(peerId);
-        if (known && known.channel.readyState === 'open') result.session.close();
-        else this.peers.set(peerId, result.session);
-        const session = this.peers.get(peerId);
-        if (!met.some(p => p.peerId === peerId)) met.push({ peerId, meta: {}, gateway: null });
-        try {
-          for (const node of await session.nodes()) this.nodes.set(`${node.kind} ${node.url}`, node);
-        } catch (_) { /* a peer that lists no nodes is still a provider */ }
+        const entry = await this._keep(result);
+        if (!met.some(p => p.peerId === entry.peerId)) met.push(entry);
       }
       return met;
     }
 
     /** Connects to the seeds, then to every further gateway they list. */
     async connect() {
+      if (this.useLibp2p && root.DBlockbusterLibp2p && !this.libp2p) {
+        // Starts in the background so it does not delay the trackers.
+        this.libp2p = root.DBlockbusterLibp2p.create({ namespace: this.namespace });
+        this.libp2p.catch(() => {});
+      }
       await this._connectTrackers();
       const tried = new Set();
       let frontier = [...this.seeds];
@@ -355,7 +405,7 @@
           }
         }));
       }
-      if (!this.gateways.size && !this.trackers.length) throw new Error('No tracker or gateway could be reached');
+      if (!this.gateways.size && !this.trackers.length && !this.libp2p) throw new Error('No tracker or gateway could be reached');
       return { gateways: [...this.gateways.keys()], nodes: [...this.nodes.values()] };
     }
 
@@ -373,7 +423,10 @@
     /** Providers met through trackers and on all connected gateways. */
     async providers(topic = 'providers') {
       const seen = new Map();
+      const viaLibp2p = this._meetLibp2p(topic);
       for (const p of await this._meet(topic)) seen.set(p.peerId, p);
+      // libp2p is slower, so it is only waited for when the trackers found nobody.
+      if (!seen.size) for (const p of await viaLibp2p) seen.set(p.peerId, p);
       await Promise.all([...this.gateways.values()].map(async gateway => {
         try {
           const reply = await gateway.request('list-providers', 'providers', this.timeout);
@@ -478,6 +531,8 @@
     }
 
     close() {
+      if (this.libp2p) this.libp2p.then(route => route.stop()).catch(() => {});
+      this.libp2p = null;
       for (const session of this.peers.values()) session.close();
       this.peers.clear();
       for (const ws of this.trackers.splice(0)) ws.close();

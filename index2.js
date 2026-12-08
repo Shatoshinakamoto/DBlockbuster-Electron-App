@@ -1,5 +1,8 @@
 const path = require('node:path');
-const baseDir = require('node:fs').existsSync(path.join(path.dirname(process.execPath), 'lib')) ? path.dirname(process.execPath) : __dirname;
+// Everything the app loads is packaged together, so its dependencies resolve.
+const baseDir = __dirname;
+// The folder users can put files in: beside the executable once packaged.
+const userDir = baseDir.includes('app.asar') ? path.dirname(process.execPath) : baseDir;
 const { calculateCombinedHash, calculateCombinedHashScrambled } = require(path.join(baseDir, '/lib/utilities/tCheck.js'));
 const { crypto, WebSocket, s, ss, fs, generateMD5Checksum, homeDirectory} = require(path.join(baseDir, '/lib/utilities/utility.js'));
 const { getDBr, checkProvidable } = require(path.join(baseDir, 'lib/db.js'));
@@ -209,7 +212,7 @@ async function startP2PService (){
     });
 
     contentServer = new ContentServer({
-      contentDir: path.join(baseDir, 'content'),
+      contentDir: path.join(userDir, 'content'),
       chunkSize: 64 * 1024,
       maxConcurrentStreams: 10,
       library: () => {
@@ -348,6 +351,7 @@ function syncPublicNetwork() {
       directory: nodeDirectory,
       trackers: config.trackers,
       namespace: config.discovery_namespace,
+      libp2p: config.libp2p !== false,
       maxPeers: (config.connections || {}).maxPeers,
       ice: { stun_servers: config.stun_servers, turn_servers: config.turn_servers, ice_mode: config.ice_mode || 'auto', udp_port: mediaUdpPort(config) }
     });
@@ -355,6 +359,11 @@ function syncPublicNetwork() {
     publicNetwork.rendezvous.on('tracker-open', ({ url }) => console.log('Listed on tracker:', url));
     publicNetwork.rendezvous.on('answered', ({ topic }) => console.log('Peer asked for:', topic));
     publicNetwork.rendezvous.on('peer-error', ({ error }) => console.log('Peer connection error:', error));
+    if (publicNetwork.libp2p) {
+      publicNetwork.libp2p.on('listed', ({ topics }) => console.log('Listed on the libp2p network:', topics, 'entries'));
+      publicNetwork.libp2p.on('answered', () => console.log('Peer connected through libp2p'));
+      publicNetwork.libp2p.on('peer-error', ({ error }) => console.log('libp2p:', error));
+    }
     publicNetwork.on('node-found', ({ kind, url }) => {
       console.log('Found network node:', kind, url);
       if (kind === 'gateway') {

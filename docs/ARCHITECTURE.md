@@ -22,6 +22,10 @@ A provider only makes outbound connections:
 
 When two routers will not allow a direct path, traffic needs a TURN relay. There is no dependable free public TURN service (the ones previously configured do not answer), so relays come from users who volunteer: others discover them automatically, check that they answer, and use them as a fallback. With no volunteer reachable, those pairs cannot connect.
 
+### Second route: libp2p
+
+Providers also list their titles on the public libp2p network (the one IPFS uses) and take a slot on its volunteer relays. A web page looks the title up on the distributed hash table, passes its WebRTC offer to the provider through a relay, and then connects directly. This keeps discovery working if the trackers disappear. libp2p relays carry only the offer and answer, and cannot replace a TURN relay for video. Set `"libp2p": false` in the config to switch it off.
+
 ## Volunteers with open ports or tunnels
 
 Switching on a gateway, STUN or TURN service is enough. The public address is detected automatically, the node is listed under the `nodes` topic on the trackers, and gateways link to each other as they are found. Nodes that do not answer (ports closed) are ignored by everyone else. A gateway behind a Cloudflare Tunnel gives its `wss://` address in Settings.
@@ -43,7 +47,7 @@ An off-by-default setting asks the router (UPnP) to open the ports in use. For a
 |---|---|
 | WebRTC with WebTorrent trackers | Used: runs in every browser |
 | coturn | A mature open-source TURN server for anyone with a public host; add it under `turn_servers` |
-| libp2p | Reaches browsers over WebRTC too, and still needs a publicly reachable relay |
+| libp2p | Used as a second way to find providers and exchange offers; its public relays are too limited to carry video |
 | Yggdrasil, Tailscale/Headscale, ZeroTier | Every viewer would have to install software |
 
 No software can join two strictly firewalled machines without some third machine that is publicly reachable.
@@ -60,7 +64,7 @@ Titles are listed as hashes of their TMDB ids, which anyone can recompute. Anyon
 
 | Dependency | Today | Planned change |
 |---|---|---|
-| Meeting peers | Two public trackers run by third parties | More trackers, plus volunteer gateways as they appear |
+| Meeting peers | Two public trackers, and the public libp2p network, all run by third parties | Volunteer gateways as they appear |
 | Relaying | Volunteer TURN nodes only | More volunteers; users may add their own TURN account in the config |
 | Trust | Anyone can announce any title or node | Signed node identities, using `@dblockbuster/security` peer authentication |
 | TURN abuse | One long-lived password per relay | Short-lived credentials |
