@@ -221,4 +221,6 @@ const session = await hub.open(provider);
 const blob = await session.fetch(item.key);
 ```
 
+**Watching while downloading:** serve `web/dblockbuster-sw.js` beside your page (https or localhost) and call `await hub.play(videoElement, provider, item)`.
+
 A page served over `https` can reach the trackers as it is, but only `wss://` gateways, so give a gateway a tunnel or TLS proxy address if websites should use it.

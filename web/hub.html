@@ -27,11 +27,13 @@
     const $ = id => document.getElementById(id);
     const say = text => { $('status').textContent = text; };
     let hub;
+    let playback;
 
     $('seed').value = new URLSearchParams(location.search).get('gateway') || '';
 
     $('connect').onclick = async () => {
       $('results').replaceChildren();
+      if (playback) playback.stop();
       if (hub) hub.close();
       hub = new DBlockbusterHub({ seeds: $('seed').value.trim() ? [$('seed').value.trim()] : [] });
       try {
@@ -52,10 +54,13 @@
         session = await hub.open(provider);
         for (const item of await session.list()) {
           const row = document.createElement('li');
+          const watchButton = document.createElement('button');
+          watchButton.textContent = 'Watch';
+          watchButton.onclick = () => watch(provider, item);
           const button = document.createElement('button');
-          button.textContent = 'Get';
+          button.textContent = 'Download';
           button.onclick = () => get(provider, item);
-          row.append(button, ` ${item.key} (${(item.size / 1048576).toFixed(1)} MB) from ${provider.meta.name || provider.peerId}`);
+          row.append(watchButton, ' ', button, ` ${item.key} (${(item.size / 1048576).toFixed(1)} MB) from ${provider.meta.name || provider.peerId}`);
           $('results').append(row);
         }
       } catch (err) {
@@ -65,13 +70,29 @@
       }
     }
 
+    async function watch(provider, item) {
+      try {
+        if (playback) playback.stop();
+        say(`${item.key}: starting...`);
+        playback = await hub.play($('player'), provider, item);
+        $('player').hidden = false;
+        $('player').onplaying = () => say(`${item.key}: playing.`);
+        $('player').onerror = () => say(`${item.key}: this browser could not play it. MP4 (H.264) and WebM work; try Download.`);
+        $('player').play().catch(() => {});
+      } catch (err) {
+        say(err.message);
+      }
+    }
+
     async function get(provider, item) {
       let session;
       try {
         session = await hub.open(provider);
         const blob = await session.fetch(item.key, (got, size) => say(`${item.key}: ${Math.round(got / size * 100)}%`));
-        $('player').hidden = false;
-        $('player').src = URL.createObjectURL(new Blob([blob], { type: 'video/mp4' }));
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${item.key.replace(/:/g, '-')}.${(item.format || 'mp4').replace(/[^a-z0-9]/gi, '')}`;
+        link.click();
         say(`${item.key}: downloaded ${blob.size} bytes.`);
       } catch (err) {
         say(err.message);
