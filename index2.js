@@ -688,6 +688,24 @@ app.get("/videoplayer", function(req, res) {
   //res.sendFile(path.join(process.cwd(), 'public', 'videoplayer.html'));
 });
 
+app.get('/health', function(req, res) {
+  res.json({ ok: true, uptime: process.uptime(), p2p: p2pRunning });
+});
+
+app.get('/api/v1/health', function(req, res) {
+  var healthy = true;
+  var checks = {
+    p2p: p2pRunning,
+    webrtc: !!webrtcRelay,
+    connections: connectionManager ? connectionManager.getStats().active : 0,
+    content: contentServer ? contentServer.getContentList().length : 0,
+    api: apiClient ? !!apiClient.authToken : false,
+    memory: Math.round(process.memoryUsage.rss() / 1048576)
+  };
+  if (!p2pRunning) healthy = false;
+  res.status(healthy ? 200 : 503).json({ healthy: healthy, checks: checks, uptime: process.uptime() });
+});
+
 app.get('/api/v1/status', function(req, res) {
   const contentCount = getDBr().prepare('SELECT COUNT(*) as count FROM Providable').get();
   const status = {
