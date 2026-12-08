@@ -26,9 +26,17 @@ const { isEqual } = require('lodash');
 
 let security;
 try { security = require('@dblockbuster/security'); } catch (_) {}
-const auditLog = security ? new security.AuditLogger({ maxEntries: 5000 }) : null;
+const auditLog = security ? new security.AuditLogger({ maxEntries: parseInt(process.env.AUDIT_MAX_ENTRIES, 10) || 5000 }) : null;
 
 const app = express();
+const rateLimit = require('express-rate-limit');
+const apiLimiter = rateLimit({
+  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 15 * 60 * 1000,
+  max: parseInt(process.env.RATE_LIMIT_MAX, 10) || 100,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+app.use('/api/', apiLimiter);
 
 var retries = 0;
 var retriesTunnel = 0;
@@ -243,8 +251,9 @@ async function startP2PService (){
     iceRegistry.startHealthChecks();
     webrtcRelay.setContentServer(contentServer);
 
-    // Local HTTP API / streaming server (default port 2097, loopback only unless http_host is set)
-    httpserver = app.listen(configjson.http_port || 2097, configjson.http_host || '127.0.0.1');
+    const httpPort = parseInt(process.env.HTTP_PORT, 10) || configjson.http_port || 2097;
+    const httpHost = process.env.HTTP_HOST || configjson.http_host || '127.0.0.1';
+    httpserver = app.listen(httpPort, httpHost);
     httpserver.on('error', (err) => console.log('HTTP server error:', err.message));
 
     refreshSignaling();
