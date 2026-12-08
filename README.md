@@ -4,33 +4,27 @@ A cross-platform Electron desktop application for providing movies and TV shows 
 
 ## Architecture
 
-DBlockbuster is a decentralized movie and TV show providing network. The system consists of three repositories:
+DBlockbuster is a decentralized movie and TV show providing network. The system consists of four repositories:
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    DBlockbuster Network                      │
-│                                                              │
-│  ┌──────────────┐    ┌──────────────┐    ┌───────────────┐  │
-│  │  Electron App │◄──►│   Gateway    │◄──►│  Relay Nodes  │  │
-│  │  (Provider)   │    │   Server     │    │               │  │
-│  │              │    │              │    │               │  │
-│  │  This repo   │    │  old-private │    │  old-private  │  │
-│  └──────┬───────┘    └──────┬───────┘    └───────┬───────┘  │
-│         │                   │                    │          │
-│         │            ┌──────┴───────┐            │          │
-│         │            │  Admin Panel │            │          │
-│         │            │  (Moderation)│            │          │
-│         │            └──────────────┘            │          │
-│         │                                        │          │
-│         └───────────┬────────────────────────────┘          │
-│                     │                                        │
-│              ┌──────┴───────┐                               │
-│              │   Security   │                               │
-│              │    Library   │                               │
-│              │(@dblockbuster│                               │
-│              │  /security)  │                               │
-│              └──────────────┘                               │
-└─────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│                      DBlockbuster Network                        │
+│                                                                  │
+│  ┌──────────────┐    ┌──────────────┐    ┌───────────────┐      │
+│  │  Electron App │◄──►│   Gateway    │◄──►│  Relay Nodes  │      │
+│  │  (Provider)   │    │   Server     │    │               │      │
+│  │  This repo    │    │  old-private │    │  old-private  │      │
+│  └──────┬───────┘    └──────┬───────┘    └───────────────┘      │
+│         │                   │                                    │
+│         │   ┌───────────────┼───────────────┐                   │
+│         │   │               │               │                   │
+│  ┌──────┴───┴──┐    ┌──────┴───────┐  ┌────┴─────────┐         │
+│  │  Security   │    │  Admin Panel │  │  Streampal   │         │
+│  │  Library    │    │  (Moderation)│  │  (Viewer PWA)│         │
+│  │(@dblockbuster│   └──────────────┘  └──────────────┘         │
+│  │  /security) │                                                │
+│  └─────────────┘                                                │
+└──────────────────────────────────────────────────────────────────┘
 ```
 
 | Repository | Visibility | Purpose |
@@ -38,21 +32,27 @@ DBlockbuster is a decentralized movie and TV show providing network. The system 
 | [DBlockbuster-Electron-App](https://github.com/shatoshinakamoto/dblockbuster-electron-app) | **Public** | Provider desktop app — this repo |
 | [dblockbuster-old-private](https://github.com/shatoshinakamoto/dblockbuster-old-private) | Private | Gateway server, relay nodes, admin/moderation panel |
 | [Streampal](https://github.com/shatoshinakamoto/streampal) | **Public** | Viewer PWA — browse, search and watch from the network |
-| [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) | Private | General security library (`@dblockbuster/security`): tamper detection, Merkle verification, WebRTC/STUN/TURN hardening, chunk/content hashing, peer auth, rate limiting, audit, threat detection, encryption |
+| [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) | Private | General security library (`@dblockbuster/security`) |
 
 ## Features
 
 - **TMDB Integration** — Browse popular, top-rated, and newest movies and TV shows. Search by title and associate local video files with TMDB metadata.
 - **Drag-and-Drop Upload** — Drag video files onto the app to register them as providable content.
-- **P2P Video Serving** — An embedded Express server streams video files with range-request support.
+- **P2P Video Serving** — Embedded Express server streams video files with range-request support and chunk hashing.
 - **Multiple Relay Modes** — Connect via Cloudflare Tunnels, WebRTC with STUN/TURN servers (no port forwarding needed), or both.
-- **HTTP API** — REST API client for gateway communication alongside WebSocket.
-- **Gateway Connection** — Authenticates with the DBlockbuster gateway using RSA key pairs and JWT challenge-response, then announces providable content.
+- **Gateway Connection** — Authenticates with gateways using RSA key pairs and JWT challenge-response, then announces providable content.
+- **Content Announcement** — Automatically broadcasts a content manifest to connected gateways. Sends incremental updates when files are added or removed.
+- **File Integrity Scanner** — Background scanner validates video container headers (magic bytes for mp4/mkv/avi/mov/flv/webm/ts/ogv), detects HTML error pages, and auto-removes malformed files from the providing database. Runs every 30 minutes.
+- **Peer Authentication** — RSA key pair generation and storage, mutual challenge-response handshake, AES-256-GCM encrypted channels between peers.
+- **Network Node Roles** — Optionally run a STUN server (RFC 5389), TURN relay (RFC 8656), or WebSocket signaling gateway to help others on the network.
+- **Bandwidth Throttling** — Configurable upload speed limits per connection and globally.
+- **Dashboard** — Network (peers, connections, node role), Content (provided files with details), Connections (WebSocket/WebRTC log), Security (audit log, peer auth, file integrity stats).
+- **Auto-Updater** — Checks for updates via electron-updater with configurable interval.
 - **Local SQLite Database** — Tracks all registered movies and TV episodes in `~/DBlockbuster/ElectronApp/database.sqlite3`.
 - **System Tray** — Minimises to the system tray so the provider keeps running in the background.
-- **Security Integration** — Uses `@dblockbuster/security` for content chunk hashing and audit logging. The app checks its own files (`lib/utilities/tCheck.js`) when answering gateway challenges. Falls back to built-in crypto when the security package is unavailable.
+- **Security Integration** — Uses `@dblockbuster/security` for content hashing, audit logging, peer handshake, and threat detection. Falls back to built-in crypto when the security package is unavailable.
 - **libp2p Peer Discovery** — Finds providers through libp2p alongside WebTorrent trackers and WebSocket gateways.
-- **Node Roles** — Optionally run a STUN server, TURN relay, or WebSocket signaling gateway to help others on the network.
+- **Cross-Platform** — Windows (NSIS installer), macOS (DMG), Linux (AppImage).
 
 ## Prerequisites
 
@@ -89,7 +89,12 @@ On first launch the app copies `config.json` to `~/DBlockbuster/ElectronApp/conf
   ],
   "turn_servers": [],
   "api_base_url": "",
-  "api_enabled": true
+  "api_enabled": true,
+  "node_roles": {
+    "stun":      { "enabled": false, "port": 3478 },
+    "signaling": { "enabled": false, "port": 8787 },
+    "turn":      { "enabled": false, "port": 3479 }
+  }
 }
 ```
 
@@ -103,6 +108,10 @@ On first launch the app copies `config.json` to `~/DBlockbuster/ElectronApp/conf
 | `turn_servers` | List of TURN server configs `[{ "url": "...", "username": "...", "credential": "..." }]` |
 | `api_base_url` | Gateway HTTP API base URL (empty to disable) |
 | `api_enabled` | Enable HTTP API client alongside WebSocket |
+| `node_roles` | Enable/disable STUN, TURN, or signaling gateway roles with port config |
+| `bandwidth_limit` | Max upload speed in bytes/sec (null for unlimited) |
+
+Environment variables can also override settings — see `.env.example`.
 
 ## Usage
 
@@ -116,35 +125,43 @@ npm start
 4. The app starts an Express server on port 2097 and establishes the relay connection.
 5. Connect to the gateway to announce your content to the DBlockbuster network.
 
-### Provider API Endpoints
+## Testing
 
-The app exposes these local HTTP endpoints:
+```bash
+node --test 'test/*.test.js'
+```
+
+164 tests covering file integrity scanning, STUN/TURN servers, node roles, peer auth, content announcer, bandwidth throttling, auto-updater, WebRTC, schema validation, and more.
+
+## API Endpoints
+
+The app exposes local HTTP endpoints on `127.0.0.1:2097`:
 
 | Endpoint | Method | Description |
 |---|---|---|
-| `/` | GET | Health check |
+| `/health` | GET | Health check |
 | `/providable` | GET | List all providable content |
 | `/video?tmdbId=&type=&quality=` | GET | Raw video stream (supports `Range` headers) |
 | `/videoplayer?tmdbId=&type=&quality=` | GET | HTML video player |
 | `/api/v1/status` | GET | Provider status and stats |
+| `/api/v1/node-roles` | GET | Current node roles and their status |
+| `/api/v1/ice-servers` | GET | Available ICE (STUN/TURN) servers |
+| `/api/v1/connections` | GET | Active WebRTC/WebSocket connections |
+| `/api/v1/content` | GET | Provided content summary |
+| `/api/v1/content/manifest` | GET | Full content manifest for gateway announcement |
+| `/api/v1/content/rescan` | POST | Re-scan content directories |
+| `/api/v1/file-integrity` | GET | File integrity scanner stats |
+| `/api/v1/file-integrity/scan` | POST | Trigger manual integrity scan |
+| `/api/v1/security` | GET | Security package status and audit log |
+| `/api/v1/auth/status` | GET | Peer authentication status |
+| `/api/v1/auth/keypair/generate` | POST | Generate new RSA key pair |
+| `/api/v1/settings` | GET | Current configuration |
+| `/api/v1/updates` | GET | Auto-updater status |
+| `/api/v1/updates/check` | POST | Check for updates |
 | `/api/v1/webrtc/offer` | POST | WebRTC signaling offer |
 | `/api/v1/webrtc/ice-candidate` | POST | WebRTC ICE candidate exchange |
-| `/api/v1/security` | GET | Security package status and recent audit log |
 
 For TV shows, add `&season=` and `&episode=` query parameters to video endpoints.
-
-### Gateway HTTP API
-
-When `api_base_url` is configured, the app communicates with the gateway via REST:
-
-| Endpoint | Method | Description |
-|---|---|---|
-| `/api/v1/providers/register` | POST | Register as a content provider |
-| `/api/v1/providers/content` | POST | Announce providable content |
-| `/api/v1/providers/heartbeat` | POST | Keep-alive heartbeat |
-| `/api/v1/providers/disconnect` | POST | Graceful disconnect |
-| `/api/v1/network/status` | GET | Network status overview |
-| `/api/v1/network/providers` | GET | Search for content providers |
 
 ## Building
 
@@ -154,6 +171,22 @@ npm run dist    # distributable installer
 ```
 
 Supported targets: Windows (NSIS), macOS (DMG), Linux (AppImage).
+
+## Running as a Network Node
+
+Besides serving media, the app can run network infrastructure. Each service has its own switch in **Settings** and in the tray menu.
+
+| Service | Default port | What it does |
+|---|---|---|
+| WebSocket gateway | TCP 8787 | Introduces viewers to providers and lists the nodes it knows |
+| STUN server | UDP 3478 | Tells peers their public address (RFC 5389) |
+| TURN relay | UDP 3479 (relay ports 49160-49200) | Carries traffic for peers that cannot connect directly (RFC 8656) |
+
+**Providing movies and TV needs no open ports.** Your titles are findable through public WebTorrent trackers and peers connect using public STUN servers.
+
+**Running infrastructure for others** does need an open path: forward the ports above or use a tunnel. Your public address is detected automatically.
+
+**TURN uses your bandwidth.** A listed relay can be used by anyone. It requires a password, refuses to reach private addresses, and limits connections and speed.
 
 ## Project Structure
 
@@ -165,17 +198,18 @@ config.json           — Default configuration
 gui/                  — Frontend HTML, CSS, and scripts
 lib/
   api-client.js       — Gateway HTTP API client
+  bandwidth-throttle.js — Upload speed limiting
+  content-announcer.js — Automatic content manifest broadcasting
   content-server.js   — P2P content streaming with chunk hashing
   db.js               — SQLite database helpers
-  ice-registry.js     — ICE server discovery and health checks
+  file-integrity.js   — Background malformed file scanner
+  ice-servers.js      — ICE server discovery and health checks
   node-roles.js       — STUN/TURN/signaling node role manager
-  public-ice-servers.json — Shared fallback ICE server list
-  signaling-gateway.js — WebSocket signaling for WebRTC peers
-  status.js           — Status display for renderer
+  peer-auth.js        — RSA peer authentication and encrypted channels
   stun-server.js      — STUN server (RFC 5389)
   turn-server.js      — TURN relay (RFC 8656)
-  utils.js            — GUI utility functions
   webrtc.js           — WebRTC STUN/TURN relay module
+  auto-updater.js     — Electron auto-update integration
   utilities/
     sanitizers.js     — Input sanitisation functions
     s.js              — Security environment setup
@@ -187,6 +221,19 @@ web/
   dblockbuster-sw.js  — Service worker for range-request streaming
 cloudflared/          — Bundled Cloudflare tunnel wrapper for Electron
 build/                — App icons and installer assets
+test/                 — 164 tests (node:test runner)
+```
+
+### Browser Hub
+
+`web/dblockbuster-hub.js` is a dependency-free browser library (for sites such as Streampal). Starting from one gateway it finds the others, collects their providers and STUN/TURN servers, and fetches files directly over WebRTC.
+
+```js
+const hub = new DBlockbusterHub();
+await hub.connect();
+const [{ provider, item }] = await hub.find('movie:603');
+const session = await hub.open(provider);
+const blob = await session.fetch(item.key);
 ```
 
 ## Credits
@@ -206,58 +253,3 @@ build/                — App icons and installer assets
 ## License
 
 [GPL-3.0](LICENSE)
-
-
-## Running as a network provider
-
-Besides serving media, the app can run network infrastructure. Each service has its own switch in **Settings → Providing now** and in the tray menu under **Network provider**. All infrastructure is off by default.
-
-| Service | Default port | What it does |
-|---|---|---|
-| WebSocket gateway | TCP 8787 | Introduces viewers to providers and lists the nodes it knows |
-| STUN server | UDP 3478 | Tells peers their public address |
-| TURN relay | UDP 3479 (relay ports 49160-49200) | Carries traffic for peers that cannot connect directly |
-
-Enable roles in `config.json`:
-
-```json
-"node_roles": {
-  "stun":      { "enabled": true,  "port": 3478 },
-  "signaling": { "enabled": true,  "port": 8787 },
-  "turn":      { "enabled": false, "port": 3479 }
-},
-"signaling_gateways": ["wss://my-friend.example/signal"]
-```
-
-- **STUN node** — RFC 5389 Binding server over UDP with per-IP rate limiting.
-- **Signaling gateway** — WebSocket gateway that relays WebRTC offers/answers/ICE candidates between viewers and providers (`register`, `list-providers`, `signal`).
-- **WebRTC provider** — answers viewer offers and streams content over a data channel (`list`, `request`, `cancel`; chunks carry SHA-256 hashes). The native peer connection comes from the optional [`node-datachannel`](https://www.npmjs.com/package/node-datachannel) package; run `npm install node-datachannel` to enable it. Without it, `/api/v1/status` reports `webrtc.backend: null` and offers are rejected.
-- **TURN node** — config key reserved, not implemented yet.
-
-**Providing movies and TV needs no open ports.** While the media provider runs, your titles are findable through public WebTorrent trackers and peers connect using public STUN servers. Anyone can see which IP addresses offer a title, as with BitTorrent; untick **Findable on the public network** to opt out.
-
-**Open router ports automatically (UPnP)** in Settings (off by default) opens them for you where the router allows it.
-
-**Running infrastructure for others** does need an open path: forward the ports above (or tunnel the gateway and enter its `wss://` address). Your public address is detected automatically, and nodes that others cannot reach are ignored.
-
-**TURN uses your bandwidth.** A listed relay can be used by anyone. It requires a password (generated for you), refuses to reach private or local addresses, and limits connections and speed. Untick **List my TURN relay** to keep it to people you give the password to. Because listed gateways, STUN and TURN servers are announced by other people's machines, treat them as untrusted.
-
-The local HTTP API/streaming server listens on `127.0.0.1:2097` by default (set `http_port` / `http_host`). Endpoints: `GET /api/v1/node-roles`, `GET /api/v1/security`, `POST /api/v1/webrtc/offer`.
-
-### Browser hub
-
-`web/dblockbuster-hub.js` is a dependency-free browser library (for sites such as Streampal). Starting from one gateway it finds the others, collects their providers and STUN/TURN servers, and fetches files directly over WebRTC. `web/hub.html` is a demo page.
-
-```js
-const hub = new DBlockbusterHub(); // public trackers; seeds: ['wss://...'] adds gateways
-await hub.connect();
-const [{ provider, item }] = await hub.find('movie:603');
-const session = await hub.open(provider);
-const blob = await session.fetch(item.key);
-```
-
-**Watching while downloading:** serve `web/dblockbuster-sw.js` beside your page (https or localhost) and call `await hub.play(videoElement, provider, item)`.
-
-**libp2p route:** also load `web/dblockbuster-libp2p.js` before the hub. It is built from `web/src/` with `npm run build:web`.
-
-A page served over `https` can reach the trackers as it is, but only `wss://` gateways, so give a gateway a tunnel or TLS proxy address if websites should use it.
