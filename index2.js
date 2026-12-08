@@ -8,9 +8,11 @@ const { GatewayAPIClient } = require(path.join(baseDir, 'lib/api-client.js'));
 const { IceServerRegistry } = require(path.join(baseDir, 'lib/ice-servers.js'));
 const { ConnectionManager } = require(path.join(baseDir, 'lib/connection-manager.js'));
 const { ContentServer } = require(path.join(baseDir, 'lib/content-server.js'));
+const { libraryEntries } = require(path.join(baseDir, 'lib/library.js'));
 const { NodeRoles } = require(path.join(baseDir, 'lib/node-roles.js'));
 const { SignalingClient } = require(path.join(baseDir, 'lib/signaling-client.js'));
 const express = require('express');
+const { Notification } = require('electron');
 const jwt = require('jsonwebtoken');
 const getmac = require('getmac');
 const { isEqual } = require('lodash');
@@ -189,8 +191,13 @@ async function startP2PService (){
     contentServer = new ContentServer({
       contentDir: path.join(baseDir, 'content'),
       chunkSize: 64 * 1024,
-      maxConcurrentStreams: 10
+      maxConcurrentStreams: 10,
+      library: () => {
+        const db = getDBr();
+        try { return libraryEntries(db); } finally { db.close(); }
+      }
     });
+    contentServer.on('library-error', ({ error }) => console.log('Could not read the file database:', error));
     const scannedCount = contentServer.scanContent();
     console.log('Content scanned:', scannedCount, 'files available for P2P streaming');
     contentServer.on('stream-started', ({ streamId, contentKey, size }) => {
@@ -773,14 +780,18 @@ async function startGateway(){
       }
     });
 
+    // Without a handler an unreachable gateway is an uncaught exception; 'close' still fires and retries.
+    wsGateway.on('error', (err) => console.log('Gateway connection error:', err.message));
+
     wsGateway.on('close', (event) =>{
       console.log('WebSocket Gateway connection closed');
       stopHeartbeat();
+      if (!p2pRunning) return; // stopped by the user
       if (retries < 10){
         retries = retries + 1;
         var delay = Math.min(1000 * Math.pow(2, retries), 60000);
         console.log('Reconnecting to gateway in ' + delay + 'ms (attempt ' + retries + '/10)');
-        setTimeout(function() { startGateway(); }, delay);
+        setTimeout(function() { if (p2pRunning) startGateway(); }, delay);
       }else{
         console.log('Max retries reached on gateway attempts!');
         return;

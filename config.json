@@ -3,7 +3,7 @@
   "providerUsername": "Provider",
   "websocket": false,
   "websocket_gateway": "wss://gateway.dblockbuster.com",
-  "tmdbApiToken": "YOUR_TMDB_API_TOKEN_HERE",
+  "tmdbApiToken": "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA",
   "maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops": 20,
   "relay_mode": "auto",
   "ice_mode": "auto",
