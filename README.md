@@ -37,7 +37,7 @@ DBlockbuster is a decentralized movie and TV show providing network. The system 
 |---|---|---|
 | [DBlockbuster-Electron-App](https://github.com/shatoshinakamoto/dblockbuster-electron-app) | **Public** | Provider desktop app — this repo |
 | [dblockbuster-old-private](https://github.com/shatoshinakamoto/dblockbuster-old-private) | Private | Gateway server, relay nodes, admin/moderation panel |
-| [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) | Private | Tamper detection, Merkle hash verification, security modules |
+| [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) | Private | Shared security library: tamper detection, Merkle verification, WebRTC/ICE hardening, chunk verification, peer auth, rate limiting, audit, threat detection, encryption |
 
 ## Features
 
@@ -185,7 +185,7 @@ build/                — App icons and installer assets
 ## Related Repositories
 
 - [dblockbuster-old-private](https://github.com/shatoshinakamoto/dblockbuster-old-private) — Gateway server, relay nodes, and admin/moderation panel
-- [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) — Security layer: tamper detection and Merkle hash verification
+- [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) — Shared security library: tamper detection, Merkle verification, WebRTC hardening, peer auth, content verification, rate limiting, audit and threat detection
 - [StreamPal](https://github.com/shatoshinakamoto/streampal) — StreamPal movie streaming website (consumer-facing frontend)
 
 ## License
