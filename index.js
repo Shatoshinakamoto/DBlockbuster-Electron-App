@@ -323,7 +323,7 @@ function initializeMainGUI() {
             date = json.first_air_date;
             //Prepare to add to db now with all the proper variables!
             try {
-            if (checkProvidable(value.id, value.season, value.episode, String(value.fileQuality).toUpperCase())){
+            if (checkProvidable(value.id, String(value.fileQuality).toUpperCase(), value.season, value.episode)){
               console.log('Is already Providable!');
               //We just need to add this to the tv table thats it!
               const a = DBr.prepare('SELECT * FROM "Providable" WHERE Id=? AND Season=? AND Episode=? AND Quality=?').get(value.id, value.season, value.episode, String(value.fileQuality).toUpperCase());

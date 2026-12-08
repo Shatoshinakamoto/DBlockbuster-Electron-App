@@ -8,6 +8,7 @@ const { GatewayAPIClient } = require(path.join(baseDir, 'lib/api-client.js'));
 const { IceServerRegistry } = require(path.join(baseDir, 'lib/ice-servers.js'));
 const { ConnectionManager } = require(path.join(baseDir, 'lib/connection-manager.js'));
 const { ContentServer } = require(path.join(baseDir, 'lib/content-server.js'));
+const { libraryEntries } = require(path.join(baseDir, 'lib/library.js'));
 const { NodeRoles } = require(path.join(baseDir, 'lib/node-roles.js'));
 const { SignalingClient } = require(path.join(baseDir, 'lib/signaling-client.js'));
 const express = require('express');
@@ -190,8 +191,13 @@ async function startP2PService (){
     contentServer = new ContentServer({
       contentDir: path.join(baseDir, 'content'),
       chunkSize: 64 * 1024,
-      maxConcurrentStreams: 10
+      maxConcurrentStreams: 10,
+      library: () => {
+        const db = getDBr();
+        try { return libraryEntries(db); } finally { db.close(); }
+      }
     });
+    contentServer.on('library-error', ({ error }) => console.log('Could not read the file database:', error));
     const scannedCount = contentServer.scanContent();
     console.log('Content scanned:', scannedCount, 'files available for P2P streaming');
     contentServer.on('stream-started', ({ streamId, contentKey, size }) => {

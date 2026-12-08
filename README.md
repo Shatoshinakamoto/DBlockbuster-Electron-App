@@ -55,7 +55,7 @@ DBlockbuster is a decentralized movie and TV show providing network. The system 
 
 - [Node.js](https://nodejs.org/) v18+
 - [npm](https://www.npmjs.com/)
-- A [TMDB API](https://www.themoviedb.org/settings/api) Bearer token
+- Optional: your own [TMDB API](https://www.themoviedb.org/settings/api) Bearer token (the app ships with a public one)
 
 ## Setup
 
@@ -92,7 +92,7 @@ On first launch the app copies `config.json` to `~/DBlockbuster/ElectronApp/conf
 
 | Option | Description |
 |---|---|
-| `tmdbApiToken` | Your TMDB API Bearer token |
+| `tmdbApiToken` | TMDB API Bearer token. Defaults to the app's public token |
 | `websocket` | Enable WebSocket connection to gateway |
 | `websocket_gateway` | Gateway WebSocket URL |
 | `relay_mode` | `"auto"` (try WebRTC then tunnel), `"webrtc"` (STUN/TURN only), or `"tunnel"` (Cloudflare only) |
