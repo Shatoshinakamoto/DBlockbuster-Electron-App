@@ -945,6 +945,27 @@
           <button class="settings-btn" onclick="window.settingsApi.saveSettings()">Save Settings</button>
           <button class="settings-btn settings-btn-secondary" onclick="window.settingsApi.resetSettings()">Reset to Defaults</button>
         </div>
+
+        <h3 class="sec-subtitle" style="margin-top:24px;">System Info</h3>
+        <div class="stat-cards">
+          <div class="stat-card"><div class="stat-label">Node Roles</div><div class="stat-value" id="si-roles">-</div></div>
+          <div class="stat-card"><div class="stat-label">Bandwidth Limit</div><div class="stat-value" id="si-bandwidth">-</div></div>
+          <div class="stat-card"><div class="stat-label">HTTP Port</div><div class="stat-value" id="si-port">-</div></div>
+          <div class="stat-card"><div class="stat-label">ICE Mode</div><div class="stat-value" id="si-ice">-</div></div>
+          <div class="stat-card"><div class="stat-label">Scan Interval</div><div class="stat-value" id="si-scan-interval">-</div></div>
+          <div class="stat-card"><div class="stat-label">Update Check</div><div class="stat-value" id="si-update-interval">-</div></div>
+        </div>
+
+        <h3 class="sec-subtitle" style="margin-top:24px;">Updates</h3>
+        <div class="stat-cards">
+          <div class="stat-card"><div class="stat-label">Current Version</div><div class="stat-value" id="upd-current">-</div></div>
+          <div class="stat-card"><div class="stat-label">Latest Version</div><div class="stat-value" id="upd-latest">-</div></div>
+          <div class="stat-card"><div class="stat-label">Status</div><div class="stat-value" id="upd-badge">-</div></div>
+          <div class="stat-card"><div class="stat-label">Checking</div><div class="stat-value" id="upd-checking">-</div></div>
+        </div>
+        <div style="margin-top:12px;">
+          <button class="settings-btn" id="upd-check-btn" onclick="window.updaterApi.checkNow()">Check Now</button>
+        </div>
       </div>
     </div>
     <!-- End of Settings Tab -->

@@ -599,6 +599,81 @@ function renderConnLogTable(type) {
 }
 
 // ============================================
+// UPDATER API
+// ============================================
+contextBridge.exposeInMainWorld('updaterApi', {
+  refresh: () => refreshUpdater(),
+  checkNow: () => checkForUpdates(),
+});
+
+async function refreshUpdater() {
+  const port = configJSON.http_port || 2097;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/updates`);
+    const d = await res.json();
+    setText('upd-current', d.currentVersion || '-');
+    setText('upd-latest', d.latestVersion || 'Not checked');
+    const badge = document.getElementById('upd-badge');
+    if (badge) {
+      badge.textContent = d.updateAvailable ? 'Update Available' : 'Up to date';
+      badge.className = d.updateAvailable ? 'stat-value cat-violation' : 'stat-value cat-system';
+    }
+    setText('upd-checking', d.checking ? 'Active' : 'Stopped');
+  } catch (e) {
+    console.log('Updater refresh error:', e);
+  }
+}
+
+async function checkForUpdates() {
+  const port = configJSON.http_port || 2097;
+  const btn = document.getElementById('upd-check-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Checking...'; }
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/updates/check`, { method: 'POST' });
+    const d = await res.json();
+    await refreshUpdater();
+  } catch (e) {
+    console.log('Update check error:', e);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Check Now'; }
+  }
+}
+
+// ============================================
+// SETTINGS API
+// ============================================
+contextBridge.exposeInMainWorld('settingsInfoApi', {
+  refresh: () => refreshSettingsInfo(),
+});
+
+async function refreshSettingsInfo() {
+  const port = configJSON.http_port || 2097;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/settings`);
+    const d = await res.json();
+    const roles = d.nodeRoles || {};
+    const rolesList = document.getElementById('si-roles');
+    if (rolesList) {
+      const entries = Object.entries(roles);
+      if (entries.length === 0) {
+        rolesList.innerHTML = '<span style="color:#888;">No roles configured</span>';
+      } else {
+        rolesList.innerHTML = entries.map(([name, enabled]) =>
+          `<span class="net-role-icon ${enabled ? 'active' : 'inactive'}" title="${name}">${name}</span>`
+        ).join(' ');
+      }
+    }
+    setText('si-bandwidth', d.bandwidthLimit ? formatBytes(d.bandwidthLimit) + '/s' : 'Unlimited');
+    setText('si-port', d.httpPort);
+    setText('si-ice', d.iceMode);
+    setText('si-scan-interval', Math.round((d.scanInterval || 1800000) / 60000) + ' min');
+    setText('si-update-interval', Math.round((d.updateCheckInterval || 3600000) / 60000) + ' min');
+  } catch (e) {
+    console.log('Settings info error:', e);
+  }
+}
+
+// ============================================
 // STATISTICS API
 // ============================================
 contextBridge.exposeInMainWorld('statsApi', {
@@ -959,6 +1034,10 @@ window.onload = function() {
       } else {
         stopSecurityAutoRefresh();
       }
+      if (radio.id === 'tabnetwork') refreshNetworkOverview();
+      if (radio.id === 'tabcontent') refreshContentMgmt();
+      if (radio.id === 'tabconnlog') refreshConnLog();
+      if (radio.id === 'tabsettings') { refreshSettingsInfo(); refreshUpdater(); }
     });
   });
 };

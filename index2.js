@@ -24,6 +24,7 @@ const jwt = require('jsonwebtoken');
 const getmac = require('getmac');
 const { isEqual } = require('lodash');
 const { FileIntegrityScanner } = require(path.join(baseDir, 'lib/file-integrity.js'));
+const { AutoUpdater } = require(path.join(baseDir, 'lib/auto-updater.js'));
 
 let security;
 try { security = require('@dblockbuster/security'); } catch (_) {}
@@ -44,6 +45,7 @@ var retriesTunnel = 0;
 var contentList = [];
 var iceMode = 'auto';
 var fileIntegrityScanner = null;
+var autoUpdater = null;
 const connectionLog = [];
 const CONNECTION_LOG_MAX = 200;
 
@@ -300,6 +302,19 @@ async function startP2PService (){
       }
     });
     fileIntegrityScanner.start();
+
+    autoUpdater = new AutoUpdater({
+      currentVersion: require('./package.json').version,
+      checkInterval: parseInt(process.env.UPDATE_CHECK_INTERVAL_MS, 10) || 3600000
+    });
+    autoUpdater.on('update-available', (release) => {
+      console.log(`Update available: v${release.version}`);
+      if (auditLog) auditLog.log({ category: 'system', action: 'update-available', details: { version: release.version } });
+    });
+    autoUpdater.on('error', (err) => {
+      console.log('Auto-updater error:', err.message);
+    });
+    autoUpdater.startChecking();
 }
 ////
 ////
@@ -926,6 +941,30 @@ app.get('/api/v1/file-integrity', function(req, res) {
   res.json({ enabled: true, ...fileIntegrityScanner.stats() });
 });
 
+app.get('/api/v1/updates', function(req, res) {
+  if (!autoUpdater) return res.json({ enabled: false });
+  res.json({ enabled: true, ...autoUpdater.getStatus() });
+});
+
+app.post('/api/v1/updates/check', function(req, res) {
+  if (!autoUpdater) return res.status(503).json({ error: 'Auto-updater not initialized' });
+  autoUpdater.checkForUpdates().then(release => {
+    res.json({ success: true, ...autoUpdater.getStatus() });
+  }).catch(e => res.status(500).json({ error: e.message }));
+});
+
+app.get('/api/v1/settings', function(req, res) {
+  const cfg = readConfig();
+  res.json({
+    nodeRoles: cfg.node_roles || {},
+    bandwidthLimit: cfg.bandwidth_limit || null,
+    httpPort: cfg.http_port || 2097,
+    iceMode: cfg.ice_mode || 'auto',
+    scanInterval: parseInt(process.env.INTEGRITY_SCAN_INTERVAL_MS, 10) || 30 * 60 * 1000,
+    updateCheckInterval: parseInt(process.env.UPDATE_CHECK_INTERVAL_MS, 10) || 3600000
+  });
+});
+
 app.post('/api/v1/file-integrity/scan', async function(req, res) {
   if (!fileIntegrityScanner) return res.status(503).json({ error: 'Scanner not initialized' });
   fileIntegrityScanner._runScan().then(() => {
@@ -949,6 +988,7 @@ async function cleanupAndExit() {
     if (connectionManager) connectionManager.destroy();
     if (iceRegistry) iceRegistry.stopHealthChecks();
     if (fileIntegrityScanner) fileIntegrityScanner.stop();
+    if (autoUpdater) autoUpdater.stopChecking();
     if (webrtcRelay) webrtcRelay.destroy();
     if (apiClient) await apiClient.disconnect();
   } catch(e) {
