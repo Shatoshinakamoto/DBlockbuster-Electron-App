@@ -37,7 +37,7 @@ DBlockbuster is a decentralized movie and TV show providing network. The system 
 |---|---|---|
 | [DBlockbuster-Electron-App](https://github.com/shatoshinakamoto/dblockbuster-electron-app) | **Public** | Provider desktop app — this repo |
 | [dblockbuster-old-private](https://github.com/shatoshinakamoto/dblockbuster-old-private) | Private | Gateway server, relay nodes, admin/moderation panel |
-| [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) | Private | Tamper detection, Merkle hash verification, security modules |
+| [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) | Private | General security library (`@dblockbuster/security`): tamper detection, WebRTC/STUN/TURN hardening, content hashing, peer auth, rate limiting. Not yet imported by this app |
 
 ## Features
 
@@ -49,7 +49,7 @@ DBlockbuster is a decentralized movie and TV show providing network. The system 
 - **Gateway Connection** — Authenticates with the DBlockbuster gateway using RSA key pairs and JWT challenge-response, then announces providable content.
 - **Local SQLite Database** — Tracks all registered movies and TV episodes in `~/DBlockbuster/ElectronApp/database.sqlite3`.
 - **System Tray** — Minimises to the system tray so the provider keeps running in the background.
-- **Tamper Detection** — Verifies file integrity using Merkle hash verification from [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security).
+- **Tamper Detection** — The app checks its own files (`lib/utilities/tCheck.js`) when answering gateway challenges. [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) is now a broader security library and is not yet imported here.
 
 ## Prerequisites
 
@@ -191,3 +191,24 @@ build/                — App icons and installer assets
 ## License
 
 [GPL-3.0](LICENSE)
+
+
+## Running as a network node (decentralized mode)
+
+Providers can contribute infrastructure so the network needs no hosted servers. Enable roles in `config.json`:
+
+```json
+"node_roles": {
+  "stun":      { "enabled": true,  "port": 3478 },
+  "signaling": { "enabled": true,  "port": 8787 },
+  "turn":      { "enabled": false, "port": 3479 }
+},
+"signaling_gateways": ["wss://my-friend.example/signal"]
+```
+
+- **STUN node** — RFC 5389 Binding server over UDP with per-IP rate limiting.
+- **Signaling gateway** — WebSocket gateway that relays WebRTC offers/answers/ICE candidates between viewers and providers (`register`, `list-providers`, `signal`).
+- **WebRTC provider** — answers viewer offers and streams content over a data channel (`list`, `request`, `cancel`; chunks carry SHA-256 hashes). The native peer connection comes from the optional [`node-datachannel`](https://www.npmjs.com/package/node-datachannel) package; run `npm install node-datachannel` to enable it. Without it, `/api/v1/status` reports `webrtc.backend: null` and offers are rejected.
+- **TURN node** — config key reserved, not implemented yet.
+
+The local HTTP API/streaming server now actually listens (default `127.0.0.1:2097`; set `http_port` / `http_host`). New endpoint: `GET /api/v1/node-roles`. `POST /api/v1/webrtc/offer` now returns a real SDP answer.

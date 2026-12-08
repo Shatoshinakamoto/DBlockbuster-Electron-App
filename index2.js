@@ -1,12 +1,15 @@
 const path = require('node:path');
-const { calculateCombinedHash, calculateCombinedHashScrambled } = require(path.join(path.dirname(process.execPath), '/lib/utilities/tCheck.js'));
-const { crypto, WebSocket, s, ss, fs, generateMD5Checksum, homeDirectory} = require(path.join(path.dirname(process.execPath), '/lib/utilities/utility.js'));
-const { getDBr, checkProvidable } = require(path.join(path.dirname(process.execPath), 'lib/db.js'));
-const { WebRTCRelay, ICE_MODES } = require(path.join(path.dirname(process.execPath), 'lib/webrtc.js'));
-const { GatewayAPIClient } = require(path.join(path.dirname(process.execPath), 'lib/api-client.js'));
-const { IceServerRegistry } = require(path.join(path.dirname(process.execPath), 'lib/ice-servers.js'));
-const { ConnectionManager } = require(path.join(path.dirname(process.execPath), 'lib/connection-manager.js'));
-const { ContentServer } = require(path.join(path.dirname(process.execPath), 'lib/content-server.js'));
+const baseDir = require('node:fs').existsSync(path.join(path.dirname(process.execPath), 'lib')) ? path.dirname(process.execPath) : __dirname;
+const { calculateCombinedHash, calculateCombinedHashScrambled } = require(path.join(baseDir, '/lib/utilities/tCheck.js'));
+const { crypto, WebSocket, s, ss, fs, generateMD5Checksum, homeDirectory} = require(path.join(baseDir, '/lib/utilities/utility.js'));
+const { getDBr, checkProvidable } = require(path.join(baseDir, 'lib/db.js'));
+const { WebRTCRelay, ICE_MODES } = require(path.join(baseDir, 'lib/webrtc.js'));
+const { GatewayAPIClient } = require(path.join(baseDir, 'lib/api-client.js'));
+const { IceServerRegistry } = require(path.join(baseDir, 'lib/ice-servers.js'));
+const { ConnectionManager } = require(path.join(baseDir, 'lib/connection-manager.js'));
+const { ContentServer } = require(path.join(baseDir, 'lib/content-server.js'));
+const { NodeRoles } = require(path.join(baseDir, 'lib/node-roles.js'));
+const { SignalingClient } = require(path.join(baseDir, 'lib/signaling-client.js'));
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const getmac = require('getmac');
@@ -110,6 +113,8 @@ var apiClient = null;
 var connectionManager = null;
 var iceRegistry = null;
 var contentServer = null;
+var nodeRoles = null;
+var signalingClient = null;
 
 function startStopP2P() {
   if (p2pRunning) {
@@ -121,11 +126,15 @@ function startStopP2P() {
       httpserver.close();
       httpserver = null;
     }
+    if (signalingClient) signalingClient.stop();
+    if (nodeRoles) nodeRoles.stop();
     if (contentServer) contentServer.destroy();
     if (connectionManager) connectionManager.destroy();
     if (iceRegistry) iceRegistry.stopHealthChecks();
     if (webrtcRelay) webrtcRelay.destroy();
     if (apiClient) apiClient.disconnect();
+    signalingClient = null;
+    nodeRoles = null;
     contentServer = null;
     connectionManager = null;
     iceRegistry = null;
@@ -178,7 +187,7 @@ async function startP2PService (){
     });
 
     contentServer = new ContentServer({
-      contentDir: path.join(path.dirname(process.execPath), 'content'),
+      contentDir: path.join(baseDir, 'content'),
       chunkSize: 64 * 1024,
       maxConcurrentStreams: 10
     });
@@ -195,6 +204,34 @@ async function startP2PService (){
     });
 
     iceRegistry.startHealthChecks();
+    webrtcRelay.setContentServer(contentServer);
+
+    // Local HTTP API / streaming server (default port 2097, loopback only unless http_host is set)
+    httpserver = app.listen(configjson.http_port || 2097, configjson.http_host || '127.0.0.1');
+    httpserver.on('error', (err) => console.log('HTTP server error:', err.message));
+
+    // Optional infrastructure roles: this provider can act as a STUN node / signaling gateway
+    nodeRoles = new NodeRoles(configjson.node_roles || {});
+    nodeRoles.on('role-error', ({ role, error }) => console.log('Node role error:', role, error));
+    try {
+      await nodeRoles.start();
+    } catch (err) {
+      console.log('Failed to start node roles:', err.message);
+    }
+
+    // Reach viewers through signaling gateways (user-run and/or built-in public fallbacks)
+    const gatewayUrls = (configjson.signaling_gateways || []).filter(u => typeof u === 'string');
+    if (nodeRoles.signaling) gatewayUrls.push('ws://127.0.0.1:' + nodeRoles.signaling.port);
+    if (gatewayUrls.length > 0 && relayMode !== 'cloudflared') {
+      signalingClient = new SignalingClient(webrtcRelay, {
+        urls: gatewayUrls,
+        peerId: configjson.providerId,
+        meta: { name: configjson.providerUsername, capabilities: ['video-stream', ...nodeRoles.getCapabilities()] }
+      });
+      signalingClient.on('registered', ({ url, peerId }) => console.log('Registered with signaling gateway:', url, peerId));
+      signalingClient.on('gateway-error', ({ url, error }) => console.log('Signaling gateway error:', url, error));
+      signalingClient.start();
+    }
 
     if (configjson.api_enabled) {
       apiClient = new GatewayAPIClient({
@@ -206,7 +243,7 @@ async function startP2PService (){
         domain: configjson.domain,
         port: 443,
         publicKey: nodeKeyPair.publicKey,
-        capabilities: ['video-stream', relayMode, `ice-${iceMode}`, 'stun', 'turn']
+        capabilities: ['video-stream', relayMode, `ice-${configjson.ice_mode || 'auto'}`, 'stun', 'turn', ...nodeRoles.getCapabilities()]
       });
       if (contentList.length > 0) {
         await apiClient.announceContent(contentList);
@@ -442,6 +479,7 @@ app.get('/api/v1/status', function(req, res) {
     content_count: contentCount.count,
     ice_mode: configjson.ice_mode || 'auto',
     webrtc: webrtcRelay ? webrtcRelay.getStats() : null,
+    node_roles: nodeRoles ? nodeRoles.getStatus() : null,
     ice_servers: iceRegistry ? iceRegistry.getSummary() : null,
     connections: connectionManager ? connectionManager.getStats() : null,
     api_connected: apiClient ? !!apiClient.authToken : false,
@@ -456,12 +494,12 @@ app.post('/api/v1/webrtc/offer', express.json(), function(req, res) {
   if (!webrtcRelay) {
     return res.status(503).json({ error: 'WebRTC not enabled' });
   }
-  const { peerId, offer } = req.body;
-  if (!peerId) {
-    return res.status(400).json({ error: 'peerId required' });
+  const { peerId, offer } = req.body || {};
+  if (!peerId || !offer) {
+    return res.status(400).json({ error: 'peerId and offer required' });
   }
-  webrtcRelay.handleAnswer(peerId, offer).then(() => {
-    res.json({ success: true, peerId });
+  webrtcRelay.handleOffer(peerId, offer).then((answer) => {
+    res.json({ success: true, peerId, answer });
   }).catch(err => {
     res.status(500).json({ error: err.message });
   });
@@ -480,6 +518,10 @@ app.post('/api/v1/webrtc/ice-candidate', express.json(), function(req, res) {
   }).catch(err => {
     res.status(500).json({ error: err.message });
   });
+});
+
+app.get('/api/v1/node-roles', function(req, res) {
+  res.json(nodeRoles ? nodeRoles.getStatus() : { stun: { running: false }, signaling: { running: false }, turn: { running: false, supported: false } });
 });
 
 app.get('/api/v1/ice-servers', function(req, res) {
@@ -549,6 +591,9 @@ async function cleanupAndExit() {
       eventsWebsocket.close();
       eventsWebsocket = null;
     }
+    if (signalingClient) signalingClient.stop();
+    if (nodeRoles) await nodeRoles.stop();
+    if (httpserver) httpserver.close();
     if (contentServer) contentServer.destroy();
     if (connectionManager) connectionManager.destroy();
     if (iceRegistry) iceRegistry.stopHealthChecks();
