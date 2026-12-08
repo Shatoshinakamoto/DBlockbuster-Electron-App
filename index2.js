@@ -25,6 +25,7 @@ const getmac = require('getmac');
 const { isEqual } = require('lodash');
 const { FileIntegrityScanner } = require(path.join(baseDir, 'lib/file-integrity.js'));
 const { AutoUpdater } = require(path.join(baseDir, 'lib/auto-updater.js'));
+const { ContentAnnouncer } = require(path.join(baseDir, 'lib/content-announcer.js'));
 
 const { PeerAuthManager } = require(path.join(baseDir, 'lib/peer-auth.js'));
 
@@ -54,6 +55,7 @@ var contentList = [];
 var iceMode = 'auto';
 var fileIntegrityScanner = null;
 var autoUpdater = null;
+var contentAnnouncer = null;
 const connectionLog = [];
 const CONNECTION_LOG_MAX = 200;
 
@@ -301,12 +303,18 @@ async function startP2PService (){
       startGateway();
     }
 
+    contentAnnouncer = new ContentAnnouncer({
+      db: getDBr(),
+      announceIntervalMs: parseInt(process.env.ANNOUNCE_INTERVAL_MS, 10) || 5 * 60 * 1000
+    });
+
     fileIntegrityScanner = new FileIntegrityScanner({
       db: getDB(),
       auditLog,
       scanIntervalMs: parseInt(process.env.INTEGRITY_SCAN_INTERVAL_MS, 10) || 30 * 60 * 1000,
-      onRemoved: ({ type, tmdbId, path: fp, reasons }) => {
+      onRemoved: ({ type, tmdbId, path: fp, reasons, season, episode }) => {
         console.log(`Removed malformed ${type} ${tmdbId}: ${reasons.join(', ')}`);
+        if (contentAnnouncer) contentAnnouncer.onFileRemoved({ type, tmdbId, season, episode });
       }
     });
     fileIntegrityScanner.start();
@@ -953,6 +961,12 @@ app.get('/api/v1/content-details', function(req, res) {
   res.json({ content: enriched, total: enriched.length });
 });
 
+app.get('/api/v1/content/manifest', function(req, res) {
+  if (!contentAnnouncer) return res.status(503).json({ error: 'Content announcer not initialized' });
+  const manifest = contentAnnouncer.getManifest();
+  res.json({ entries: manifest.entries, total: manifest.entries.length, builtAt: manifest.builtAt, stats: contentAnnouncer.stats() });
+});
+
 app.get('/api/v1/file-integrity', function(req, res) {
   if (!fileIntegrityScanner) return res.json({ enabled: false });
   res.json({ enabled: true, ...fileIntegrityScanner.stats() });
@@ -1050,6 +1064,7 @@ async function cleanupAndExit() {
     if (contentServer) contentServer.destroy();
     if (connectionManager) connectionManager.destroy();
     if (iceRegistry) iceRegistry.stopHealthChecks();
+    if (contentAnnouncer) contentAnnouncer.stop();
     if (fileIntegrityScanner) fileIntegrityScanner.stop();
     if (autoUpdater) autoUpdater.stopChecking();
     if (webrtcRelay) webrtcRelay.destroy();
@@ -1223,6 +1238,10 @@ async function startGateway(){
           retries = 0;
           logConnection({ type: 'websocket', action: 'connected', peer: 'gateway', detail: gatewayUrl });
           startHeartbeat(wsGateway);
+          if (contentAnnouncer) {
+            contentAnnouncer.setGateway(wsGateway);
+            contentAnnouncer.scheduleAnnounce();
+          }
         }
         console.log(data);
       }catch(error){
