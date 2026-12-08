@@ -1,7 +1,5 @@
 const path = require('node:path');
-// Everything the app loads is packaged together, so its dependencies resolve.
 const baseDir = __dirname;
-// The folder users can put files in: beside the executable once packaged.
 const userDir = baseDir.includes('app.asar') ? path.dirname(process.execPath) : baseDir;
 const { calculateCombinedHash, calculateCombinedHashScrambled } = require(path.join(baseDir, '/lib/utilities/tCheck.js'));
 const { crypto, WebSocket, s, ss, fs, generateMD5Checksum, homeDirectory} = require(path.join(baseDir, '/lib/utilities/utility.js'));
@@ -28,9 +26,17 @@ const { isEqual } = require('lodash');
 
 let security;
 try { security = require('@dblockbuster/security'); } catch (_) {}
-const auditLog = security ? new security.AuditLogger({ maxEntries: 5000 }) : null;
+const auditLog = security ? new security.AuditLogger({ maxEntries: parseInt(process.env.AUDIT_MAX_ENTRIES, 10) || 5000 }) : null;
 
 const app = express();
+const rateLimit = require('express-rate-limit');
+const apiLimiter = rateLimit({
+  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 15 * 60 * 1000,
+  max: parseInt(process.env.RATE_LIMIT_MAX, 10) || 100,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+app.use('/api/', apiLimiter);
 
 var retries = 0;
 var retriesTunnel = 0;
@@ -132,7 +138,6 @@ var contentServer = null;
 var nodeRoles = null;
 var signalingClient = null;
 const stateListeners = [];
-// Shared by the roles this machine runs and the volunteers it discovers.
 const nodeDirectory = new NodeDirectory();
 var publicNetwork = null;
 let portMapper = null;
@@ -153,12 +158,14 @@ function startStopP2P() {
       httpserver = null;
     }
     if (signalingClient) signalingClient.stop();
+    if (nodeRoles) nodeRoles.stop();
     if (contentServer) contentServer.destroy();
     if (connectionManager) connectionManager.destroy();
     if (iceRegistry) iceRegistry.stopHealthChecks();
     if (webrtcRelay) webrtcRelay.destroy();
     if (apiClient) apiClient.disconnect();
     signalingClient = null;
+    nodeRoles = null;
     contentServer = null;
     connectionManager = null;
     iceRegistry = null;
@@ -244,8 +251,9 @@ async function startP2PService (){
     iceRegistry.startHealthChecks();
     webrtcRelay.setContentServer(contentServer);
 
-    // Local HTTP API / streaming server (default port 2097, loopback only unless http_host is set)
-    httpserver = app.listen(configjson.http_port || 2097, configjson.http_host || '127.0.0.1');
+    const httpPort = parseInt(process.env.HTTP_PORT, 10) || configjson.http_port || 2097;
+    const httpHost = process.env.HTTP_HOST || configjson.http_host || '127.0.0.1';
+    httpserver = app.listen(httpPort, httpHost);
     httpserver.on('error', (err) => console.log('HTTP server error:', err.message));
 
     refreshSignaling();
@@ -795,10 +803,22 @@ app.get('/api/v1/streams', function(req, res) {
 });
 
 app.get('/api/v1/security', function(req, res) {
+  const entries = auditLog ? auditLog.getEntries() : [];
+  const categoryCounts = {};
+  const actionCounts = {};
+  let violations = 0;
+  for (const e of entries) {
+    categoryCounts[e.category] = (categoryCounts[e.category] || 0) + 1;
+    actionCounts[e.action] = (actionCounts[e.action] || 0) + 1;
+    if (e.category === 'security' || e.action === 'error') violations++;
+  }
   res.json({
-    package: security ? true : false,
-    auditEntries: auditLog ? auditLog.getEntries().length : 0,
-    recentEvents: auditLog ? auditLog.getEntries().slice(-20) : []
+    package: !!security,
+    totalEntries: entries.length,
+    violations: violations,
+    categoryCounts: categoryCounts,
+    actionCounts: actionCounts,
+    recentEvents: entries.slice(-50).reverse()
   });
 });
 

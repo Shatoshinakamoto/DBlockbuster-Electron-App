@@ -273,6 +273,111 @@ function getTimeAgo(date) {
 }
 
 // ============================================
+// SECURITY DASHBOARD API
+// ============================================
+let securityRefreshTimer = null;
+
+contextBridge.exposeInMainWorld('securityApi', {
+  refresh: () => refreshSecurityDashboard(),
+  startAutoRefresh: () => startSecurityAutoRefresh(),
+  stopAutoRefresh: () => stopSecurityAutoRefresh(),
+});
+
+async function refreshSecurityDashboard() {
+  const port = configJSON.http_port || 2097;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/security`);
+    const data = await res.json();
+
+    const badge = document.getElementById('security-pkg-status');
+    if (badge) {
+      badge.textContent = data.package ? 'Security Package Active' : 'Security Package Not Loaded';
+      badge.className = 'security-badge ' + (data.package ? 'security-badge-active' : 'security-badge-inactive');
+    }
+
+    const refreshTime = document.getElementById('security-last-refresh');
+    if (refreshTime) refreshTime.textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+    setText('sec-total-events', data.totalEntries || 0);
+    setText('sec-violations', data.violations || 0);
+    setText('sec-streams', data.categoryCounts.stream || 0);
+    setText('sec-connections', data.categoryCounts.connection || 0);
+
+    renderBarChart('sec-category-bars', data.categoryCounts);
+    renderBarChart('sec-action-bars', data.actionCounts);
+    renderEventTable(data.recentEvents || []);
+  } catch (e) {
+    const badge = document.getElementById('security-pkg-status');
+    if (badge) {
+      badge.textContent = 'Server Unreachable';
+      badge.className = 'security-badge security-badge-inactive';
+    }
+  }
+}
+
+function setText(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
+function renderBarChart(containerId, counts) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const entries = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]);
+  if (entries.length === 0) {
+    container.innerHTML = '<p style="color:#888;margin:0.5em 0;">No data yet</p>';
+    return;
+  }
+  const max = entries[0][1] || 1;
+  const colors = { stream: '#58a6ff', connection: '#3fb950', security: '#f85149', start: '#58a6ff', complete: '#3fb950', error: '#f85149', open: '#3fb950', close: '#888', oversized_message: '#f0883e', violation: '#f0883e' };
+  container.innerHTML = entries.map(([key, count]) => {
+    const pct = Math.round((count / max) * 100);
+    const color = colors[key] || '#8128ee';
+    return `<div class="quality-bar-item">
+      <div class="quality-bar-label">${key}</div>
+      <div class="quality-bar-track">
+        <div class="quality-bar-fill" style="width:${pct}%;background:${color};"></div>
+      </div>
+      <div class="quality-bar-count">${count}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderEventTable(events) {
+  const tbody = document.getElementById('sec-event-body');
+  if (!tbody) return;
+  if (events.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="color:#888;text-align:center;">No events yet</td></tr>';
+    return;
+  }
+  tbody.innerHTML = events.map(e => {
+    const time = e.timestamp ? new Date(e.timestamp).toLocaleTimeString() : '-';
+    const catClass = e.category === 'security' ? 'cat-security' : e.category === 'stream' ? 'cat-stream' : e.category === 'connection' ? 'cat-connection' : '';
+    const actClass = e.action === 'error' ? 'act-error' : e.action === 'oversized_message' || e.action === 'violation' ? 'act-violation' : '';
+    const details = e.details ? Object.entries(e.details).map(([k, v]) => `${k}: ${v}`).join(', ') : '';
+    return `<tr>
+      <td>${time}</td>
+      <td class="${catClass}">${e.category || '-'}</td>
+      <td class="${actClass}">${e.action || '-'}</td>
+      <td class="detail-cell" title="${details.replace(/"/g, '&quot;')}">${details || '-'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function startSecurityAutoRefresh() {
+  if (securityRefreshTimer) return;
+  refreshSecurityDashboard();
+  securityRefreshTimer = setInterval(refreshSecurityDashboard, 10000);
+}
+
+function stopSecurityAutoRefresh() {
+  if (securityRefreshTimer) {
+    clearInterval(securityRefreshTimer);
+    securityRefreshTimer = null;
+  }
+}
+
+// ============================================
 // STATISTICS API
 // ============================================
 contextBridge.exposeInMainWorld('statsApi', {
@@ -609,4 +714,14 @@ window.onload = function() {
   loadSettingsUI();
   loadDatabaseStats();
   renderNotificationHistory();
+
+  document.querySelectorAll('input[name="mytabs"]').forEach(radio => {
+    radio.addEventListener('change', () => {
+      if (radio.id === 'tabsecurity') {
+        startSecurityAutoRefresh();
+      } else {
+        stopSecurityAutoRefresh();
+      }
+    });
+  });
 };

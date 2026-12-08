@@ -218,6 +218,22 @@ Besides serving media, the app can run network infrastructure. Each service has 
 | STUN server | UDP 3478 | Tells peers their public address |
 | TURN relay | UDP 3479 (relay ports 49160-49200) | Carries traffic for peers that cannot connect directly |
 
+Enable roles in `config.json`:
+
+```json
+"node_roles": {
+  "stun":      { "enabled": true,  "port": 3478 },
+  "signaling": { "enabled": true,  "port": 8787 },
+  "turn":      { "enabled": false, "port": 3479 }
+},
+"signaling_gateways": ["wss://my-friend.example/signal"]
+```
+
+- **STUN node** — RFC 5389 Binding server over UDP with per-IP rate limiting.
+- **Signaling gateway** — WebSocket gateway that relays WebRTC offers/answers/ICE candidates between viewers and providers (`register`, `list-providers`, `signal`).
+- **WebRTC provider** — answers viewer offers and streams content over a data channel (`list`, `request`, `cancel`; chunks carry SHA-256 hashes). The native peer connection comes from the optional [`node-datachannel`](https://www.npmjs.com/package/node-datachannel) package; run `npm install node-datachannel` to enable it. Without it, `/api/v1/status` reports `webrtc.backend: null` and offers are rejected.
+- **TURN node** — config key reserved, not implemented yet.
+
 **Providing movies and TV needs no open ports.** While the media provider runs, your titles are findable through public WebTorrent trackers and peers connect using public STUN servers. Anyone can see which IP addresses offer a title, as with BitTorrent; untick **Findable on the public network** to opt out.
 
 **Open router ports automatically (UPnP)** in Settings (off by default) opens them for you where the router allows it.
@@ -225,6 +241,8 @@ Besides serving media, the app can run network infrastructure. Each service has 
 **Running infrastructure for others** does need an open path: forward the ports above (or tunnel the gateway and enter its `wss://` address). Your public address is detected automatically, and nodes that others cannot reach are ignored.
 
 **TURN uses your bandwidth.** A listed relay can be used by anyone. It requires a password (generated for you), refuses to reach private or local addresses, and limits connections and speed. Untick **List my TURN relay** to keep it to people you give the password to. Because listed gateways, STUN and TURN servers are announced by other people's machines, treat them as untrusted.
+
+The local HTTP API/streaming server listens on `127.0.0.1:2097` by default (set `http_port` / `http_host`). Endpoints: `GET /api/v1/node-roles`, `GET /api/v1/security`, `POST /api/v1/webrtc/offer`.
 
 ### Browser hub
 
