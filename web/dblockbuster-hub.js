@@ -358,7 +358,15 @@
         const held = this.peers.get(provider.peerId);
         if (!held || held.channel.readyState !== 'open') throw new Error('That provider is no longer connected');
         // The connection stays open until hub.close(), so closing a borrowed handle does nothing.
-        return { list: () => held.list(), fetch: (key, progress) => held.fetch(key, progress), close() {} };
+        return {
+          pc: held.pc,
+          channel: held.channel,
+          list: () => held.list(),
+          fetch: (key, progress) => held.fetch(key, progress),
+          readRange: (...args) => held.readRange(...args),
+          cancel: id => held.cancel(id),
+          close() {}
+        };
       }
       const gateway = this.gateways.get(provider.gateway);
       const pc = new RTCPeerConnection({ iceServers: this.iceServers(), iceTransportPolicy: this.relayOnly ? 'relay' : 'all' });
