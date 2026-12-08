@@ -13,13 +13,7 @@
     "stun:stun2.l.google.com:19302",
     "stun:stun3.l.google.com:19302"
   ],
-  "turn_servers": [
-    {
-      "urls": "turn:turn.dblockbuster.net:3478",
-      "username": "dblockbuster",
-      "credential": "public"
-    }
-  ],
+  "turn_servers": [],
   "ice_check_interval": 300000,
   "offline_mode": false,
   "api_base_url": "",

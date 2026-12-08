@@ -425,6 +425,8 @@ function loadNetworkSettings() {
   const network = configJSON.network || {};
   const field = id => document.getElementById(id);
   field('setting-notifications').checked = configJSON.notifications !== false;
+  field('setting-public-discovery').checked = configJSON.public_discovery !== false;
+  field('setting-gateway-url').value = (roles.signaling || {}).public_url || '';
   field('setting-media-autostart').checked = configJSON.media_autostart === true;
   field('setting-public-address').value = network.public_address || '';
   field('setting-seed-gateways').value = (configJSON.signaling_gateways || []).join('\n');
@@ -439,10 +441,16 @@ function collectNetworkSettings(config) {
   const field = id => document.getElementById(id);
   const roles = (config.node_roles = config.node_roles || {});
   config.notifications = field('setting-notifications').checked;
+  config.public_discovery = field('setting-public-discovery').checked;
   config.media_autostart = field('setting-media-autostart').checked;
   config.network = { ...(config.network || {}), public_address: field('setting-public-address').value.trim() };
   config.signaling_gateways = lines(field('setting-seed-gateways').value).filter(u => /^wss?:\/\//.test(u));
-  roles.signaling = { ...(roles.signaling || {}), port: portValue('setting-signaling-port', 8787) };
+  const gatewayUrl = field('setting-gateway-url').value.trim();
+  roles.signaling = {
+    ...(roles.signaling || {}),
+    port: portValue('setting-signaling-port', 8787),
+    public_url: /^wss?:\/\//.test(gatewayUrl) ? gatewayUrl : ''
+  };
   roles.stun = { ...(roles.stun || {}), port: portValue('setting-stun-port', 3478) };
   roles.turn = {
     ...(roles.turn || {}),
@@ -459,9 +467,12 @@ function renderServices(status) {
   }
   const summary = document.getElementById('service-summary');
   if (summary) {
-    summary.textContent = status.advertised.length
-      ? 'Listed on the network as: ' + status.advertised.join(', ')
-      : 'Nothing is listed on the network. Set your public address to be found by others.';
+    const found = status.discovery
+      ? 'Findable through ' + status.discovery.trackers + ' public tracker(s), no open ports needed. '
+      : 'Not on the public network. ';
+    summary.textContent = found + (status.advertised.length
+      ? 'Also offering ' + status.advertised.join(', ') + ' (others can use these only if the ports are open).'
+      : '');
   }
 }
 

@@ -9,6 +9,10 @@ const { IceServerRegistry } = require(path.join(baseDir, 'lib/ice-servers.js'));
 const { ConnectionManager } = require(path.join(baseDir, 'lib/connection-manager.js'));
 const { ContentServer } = require(path.join(baseDir, 'lib/content-server.js'));
 const { libraryEntries } = require(path.join(baseDir, 'lib/library.js'));
+const { PublicNetwork } = require(path.join(baseDir, 'lib/public-network.js'));
+const { NodeDirectory } = require(path.join(baseDir, 'lib/node-directory.js'));
+const { detectPublicAddress } = require(path.join(baseDir, 'lib/reachability.js'));
+const { PREBUNDLED_STUN_SERVERS } = require(path.join(baseDir, 'lib/ice-servers.js'));
 const { NodeRoles, ROLE_NAMES } = require(path.join(baseDir, 'lib/node-roles.js'));
 const { SignalingClient } = require(path.join(baseDir, 'lib/signaling-client.js'));
 const express = require('express');
@@ -119,6 +123,10 @@ var contentServer = null;
 var nodeRoles = null;
 var signalingClient = null;
 const stateListeners = [];
+// Shared by the roles this machine runs and the volunteers it discovers.
+const nodeDirectory = new NodeDirectory();
+var publicNetwork = null;
+var detectedAddress = '';
 
 function notifyState() {
   for (const listener of stateListeners) listener();
@@ -148,6 +156,7 @@ function startStopP2P() {
     apiClient = null;
     p2pRunning = false;
     stopHeartbeat();
+    syncPublicNetwork();
     notifyState();
   } else {
     retries = 0;
@@ -226,6 +235,7 @@ async function startP2PService (){
     httpserver.on('error', (err) => console.log('HTTP server error:', err.message));
 
     refreshSignaling();
+    syncPublicNetwork();
 
     if (configjson.api_enabled) {
       apiClient = new GatewayAPIClient({
@@ -274,6 +284,7 @@ function refreshSignaling() {
   if (!p2pRunning || !webrtcRelay) return;
   if (configjson.webrtc_enabled === false || configjson.relay_mode === 'cloudflared') return;
   const urls = (configjson.signaling_gateways || []).filter(u => typeof u === 'string' && u);
+  if (publicNetwork) urls.push(...publicNetwork.gateways());
   if (nodeRoles && nodeRoles.signaling) urls.push('ws://127.0.0.1:' + nodeRoles.signaling.port);
   if (urls.length === 0) return;
   signalingClient = new SignalingClient(webrtcRelay, {
@@ -286,11 +297,49 @@ function refreshSignaling() {
   signalingClient.start();
 }
 
-function createNodeRoles(config) {
+/** Joins or leaves the open network to match what is running. */
+function syncPublicNetwork() {
+  const config = readConfig();
+  const volunteer = !!(nodeRoles && ROLE_NAMES.some(role => nodeRoles[role]));
+  const media = p2pRunning && config.webrtc_enabled !== false;
+  if (config.public_discovery === false || (!media && !volunteer)) {
+    if (publicNetwork) publicNetwork.stop();
+    publicNetwork = null;
+    return;
+  }
+  if (!publicNetwork) {
+    publicNetwork = new PublicNetwork({
+      directory: nodeDirectory,
+      trackers: config.trackers,
+      namespace: config.discovery_namespace,
+      maxPeers: (config.connections || {}).maxPeers,
+      ice: { stun_servers: config.stun_servers, turn_servers: config.turn_servers, ice_mode: config.ice_mode || 'auto' }
+    });
+    publicNetwork.on('tracker-error', ({ url, error }) => console.log('Tracker error:', url, error));
+    publicNetwork.rendezvous.on('tracker-open', ({ url }) => console.log('Listed on tracker:', url));
+    publicNetwork.rendezvous.on('answered', ({ topic }) => console.log('Peer asked for:', topic));
+    publicNetwork.rendezvous.on('peer-error', ({ error }) => console.log('Peer connection error:', error));
+    publicNetwork.on('node-found', ({ kind, url }) => {
+      console.log('Found network node:', kind, url);
+      if (kind === 'gateway') {
+        refreshSignaling();
+        if (nodeRoles) nodeRoles.addSeedGateways(publicNetwork.gateways());
+      }
+    });
+    publicNetwork.start();
+  }
+  publicNetwork.update({ content: media ? contentServer : null, volunteer });
+}
+
+async function createNodeRoles(config) {
   const network = config.network || {};
+  if (!network.public_address && !detectedAddress && ROLE_NAMES.some(r => ((config.node_roles || {})[r] || {}).enabled)) {
+    detectedAddress = await detectPublicAddress(config.stun_servers || PREBUNDLED_STUN_SERVERS);
+  }
   const roles = new NodeRoles(config.node_roles || {}, {
-    publicAddress: network.public_address,
+    publicAddress: network.public_address || detectedAddress,
     bindHost: network.bind_host,
+    directory: nodeDirectory,
     seedGateways: [...(network.seed_gateways || []), ...(config.signaling_gateways || [])].filter(Boolean)
   });
   roles.on('role-error', ({ role, error }) => {
@@ -306,13 +355,19 @@ function createNodeRoles(config) {
 /** Starts or stops one role and remembers the choice for the next launch. */
 async function setRole(role, on) {
   const config = setRoleEnabled(role, on);
-  if (!nodeRoles) nodeRoles = createNodeRoles(config);
+  if (!nodeRoles || (on && !nodeRoles.options.publicAddress)) {
+    const previous = nodeRoles;
+    if (previous) await previous.stop();
+    nodeRoles = await createNodeRoles(config);
+    if (previous) await nodeRoles.start();
+  }
   nodeRoles.config[role] = { ...nodeRoles.config[role], ...config.node_roles[role] };
   let ok = true;
   if (on) ok = await nodeRoles.startRole(role);
   else nodeRoles.stopRole(role);
   if (!ok) setRoleEnabled(role, false);
   if (role === 'signaling') refreshSignaling();
+  syncPublicNetwork();
   notifyState();
   return ok;
 }
@@ -325,20 +380,25 @@ async function setAllRoles(on) {
 async function applySettings() {
   configjson = readConfig();
   if (nodeRoles) await nodeRoles.stop();
-  nodeRoles = createNodeRoles(configjson);
+  if (publicNetwork) publicNetwork.stop();
+  publicNetwork = null;
+  detectedAddress = '';
+  nodeRoles = await createNodeRoles(configjson);
   await nodeRoles.start();
   if (p2pRunning) {
     startStopP2P();
     await startP2PService();
   }
+  syncPublicNetwork();
   notifyState();
 }
 
 async function startNetworkProvider() {
   if (nodeRoles) return;
-  nodeRoles = createNodeRoles(readConfig());
+  nodeRoles = await createNodeRoles(readConfig());
   await nodeRoles.start();
   refreshSignaling();
+  syncPublicNetwork();
   notifyState();
 }
 
@@ -352,7 +412,8 @@ function getServiceStatus() {
     stun: !!(roles && roles.stun.running),
     turn: !!(roles && roles.turn.running),
     advertised: roles ? roles.advertised : [],
-    knownNodes: roles ? roles.knownNodes : 0,
+    knownNodes: nodeDirectory.list().length,
+    discovery: publicNetwork ? publicNetwork.getStatus() : null,
     notifications: config.notifications !== false
   };
 }
@@ -361,6 +422,7 @@ function setWebRTC(on) {
   configjson.webrtc_enabled = on;
   updateConfig(config => { config.webrtc_enabled = on; });
   refreshSignaling();
+  syncPublicNetwork();
   notifyState();
 }
 
@@ -687,6 +749,7 @@ async function cleanupAndExit() {
       eventsWebsocket = null;
     }
     if (signalingClient) signalingClient.stop();
+    if (publicNetwork) publicNetwork.stop();
     if (nodeRoles) await nodeRoles.stop();
     if (httpserver) httpserver.close();
     if (contentServer) contentServer.destroy();

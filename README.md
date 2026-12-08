@@ -203,7 +203,9 @@ Besides serving media, the app can run network infrastructure. Each service has 
 | STUN server | UDP 3478 | Tells peers their public address |
 | TURN relay | UDP 3479 (relay ports 49160-49200) | Carries traffic for peers that cannot connect directly |
 
-**To be found by others**, set **Public IP or domain** in Settings, forward the ports above on your router, and add at least one other gateway under **Other gateways**. Without a public address nothing of yours is listed, and TURN will not start.
+**Providing movies and TV needs no open ports.** While the media provider runs, your titles are findable through public WebTorrent trackers and peers connect using public STUN servers. Anyone can see which IP addresses offer a title, as with BitTorrent; untick **Findable on the public network** to opt out.
+
+**Running infrastructure for others** does need an open path: forward the ports above (or tunnel the gateway and enter its `wss://` address). Your public address is detected automatically, and nodes that others cannot reach are ignored.
 
 **TURN uses your bandwidth.** A listed relay can be used by anyone. It requires a password (generated for you), refuses to reach private or local addresses, and limits connections and speed. Untick **List my TURN relay** to keep it to people you give the password to. Because listed gateways, STUN and TURN servers are announced by other people's machines, treat them as untrusted.
 
@@ -212,11 +214,11 @@ Besides serving media, the app can run network infrastructure. Each service has 
 `web/dblockbuster-hub.js` is a dependency-free browser library (for sites such as Streampal). Starting from one gateway it finds the others, collects their providers and STUN/TURN servers, and fetches files directly over WebRTC. `web/hub.html` is a demo page.
 
 ```js
-const hub = new DBlockbusterHub({ seeds: ['wss://gateway.example'] });
+const hub = new DBlockbusterHub(); // public trackers; seeds: ['wss://...'] adds gateways
 await hub.connect();
 const [{ provider, item }] = await hub.find('movie:603');
 const session = await hub.open(provider);
 const blob = await session.fetch(item.key);
 ```
 
-A page served over `https` can only reach `wss://` gateways, so put a TLS proxy or tunnel in front of your gateway and set `node_roles.signaling.public_url` to its `wss://` address.
+A page served over `https` can reach the trackers as it is, but only `wss://` gateways, so give a gateway a tunnel or TLS proxy address if websites should use it.

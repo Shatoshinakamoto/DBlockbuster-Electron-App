@@ -13,6 +13,17 @@
 (function (root) {
   const PUBLIC_STUN = ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.nextcloud.com:443'];
   const MAX_GATEWAYS = 20;
+  const TRACKERS = ['wss://tracker.openwebtorrent.com', 'wss://tracker.webtorrent.dev'];
+
+  const binary = bytes => String.fromCharCode(...new Uint8Array(bytes));
+  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(16).padStart(2, '0')).join('');
+  const gathered = (pc, ms) => new Promise(resolve => {
+    if (pc.iceGatheringState === 'complete') return resolve();
+    const timer = setTimeout(resolve, ms);
+    pc.addEventListener('icegatheringstatechange', () => {
+      if (pc.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); }
+    });
+  });
 
   const withTimeout = (promise, ms, what) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`Timed out: ${what}`)), ms);
@@ -69,6 +80,7 @@
       this.cleanup = cleanup;
       this.transfers = new Map();
       this.listWaiters = [];
+      this.nodeWaiters = [];
       this.nextId = 0;
       this.chunk = null;
       channel.binaryType = 'arraybuffer';
@@ -86,6 +98,13 @@
         this.listWaiters.push(resolve);
         this.channel.send(JSON.stringify({ type: 'list' }));
       }), timeout, 'content list');
+    }
+
+    nodes(timeout = 5000) {
+      return withTimeout(new Promise(resolve => {
+        this.nodeWaiters.push(resolve);
+        this.channel.send(JSON.stringify({ type: 'nodes' }));
+      }), timeout, 'node list');
     }
 
     fetch(contentKey, onProgress) {
@@ -116,6 +135,11 @@
         return;
       }
       const msg = JSON.parse(data);
+      if (msg.type === 'nodes') {
+        const waiter = this.nodeWaiters.shift();
+        if (waiter && Array.isArray(msg.nodes)) waiter(msg.nodes);
+        return;
+      }
       if (msg.type === 'list') {
         const waiter = this.listWaiters.shift();
         if (waiter) waiter(msg.content);
@@ -151,10 +175,93 @@
       this.relayOnly = !!options.relayOnly;
       this.gateways = new Map();
       this.nodes = new Map();
+      this.trackerUrls = options.trackers || TRACKERS;
+      this.namespace = options.namespace || 'dblockbuster:v1';
+      this.trackers = [];
+      this.peers = new Map(); // providers met through trackers, with their open sessions
+      this.offers = new Map();
+      this.peerId = newId();
+    }
+
+    _connectTrackers() {
+      return Promise.all(this.trackerUrls.map(url => withTimeout(new Promise((resolve, reject) => {
+        const ws = new WebSocket(url);
+        ws.onopen = () => { this.trackers.push(ws); resolve(); };
+        ws.onerror = () => reject(new Error(url));
+        ws.onmessage = event => {
+          const msg = JSON.parse(event.data);
+          const waiting = msg.answer && this.offers.get(msg.offer_id);
+          if (waiting) {
+            this.offers.delete(msg.offer_id);
+            waiting(msg);
+          }
+        };
+      }), this.timeout, url).catch(() => {})));
+    }
+
+    /** Offers connections to whoever is listed for a topic and returns those that opened. */
+    async _meet(topic, count = 5) {
+      if (!this.trackers.length) return [];
+      const hash = binary(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`${this.namespace}:${topic}`)));
+      const attempts = await Promise.all(Array.from({ length: count }, async () => {
+        const pc = new RTCPeerConnection({ iceServers: this.iceServers(), iceTransportPolicy: this.relayOnly ? 'relay' : 'all' });
+        const channel = pc.createDataChannel('dblockbuster');
+        const session = new Session(pc, channel, () => {});
+        const open = new Promise(resolve => { channel.onopen = () => resolve(true); });
+        await pc.setLocalDescription(await pc.createOffer());
+        await gathered(pc, 4000);
+        return { id: newId(), pc, session, open };
+      }));
+      // Wait for a first answer, then give stragglers a few more seconds: most
+      // offers go unused when only one or two providers are listed.
+      const unanswered = new Set();
+      let straggling = null;
+      const stopWaiting = () => { for (const give of unanswered) give(); };
+      const results = attempts.map(attempt => new Promise(resolve => {
+        const give = () => { unanswered.delete(give); resolve(null); };
+        unanswered.add(give);
+        this.offers.set(attempt.id, async msg => {
+          unanswered.delete(give);
+          if (!straggling) straggling = setTimeout(stopWaiting, 3000);
+          try {
+            await attempt.pc.setRemoteDescription(msg.answer);
+            await withTimeout(attempt.open, this.timeout, 'connecting to a provider');
+            resolve({ session: attempt.session, remote: msg.peer_id });
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      }));
+      const deadline = setTimeout(stopWaiting, this.timeout);
+      const offers = attempts.map(a => ({ offer_id: a.id, offer: { type: 'offer', sdp: a.pc.localDescription.sdp } }));
+      for (const ws of this.trackers) {
+        ws.send(JSON.stringify({ action: 'announce', info_hash: hash, peer_id: this.peerId, numwant: count, uploaded: 0, downloaded: 0, offers }));
+      }
+      const opened = await Promise.all(results);
+      clearTimeout(deadline);
+      clearTimeout(straggling);
+      attempts.forEach((a, i) => {
+        this.offers.delete(a.id);
+        if (!opened[i]) a.session.close();
+      });
+      const met = [];
+      for (const result of opened.filter(Boolean)) {
+        const peerId = `rv-${result.remote}`;
+        const known = this.peers.get(peerId);
+        if (known && known.channel.readyState === 'open') result.session.close();
+        else this.peers.set(peerId, result.session);
+        const session = this.peers.get(peerId);
+        if (!met.some(p => p.peerId === peerId)) met.push({ peerId, meta: {}, gateway: null });
+        try {
+          for (const node of await session.nodes()) this.nodes.set(`${node.kind} ${node.url}`, node);
+        } catch (_) { /* a peer that lists no nodes is still a provider */ }
+      }
+      return met;
     }
 
     /** Connects to the seeds, then to every further gateway they list. */
     async connect() {
+      await this._connectTrackers();
       const tried = new Set();
       let frontier = [...this.seeds];
       while (frontier.length && tried.size < MAX_GATEWAYS) {
@@ -176,7 +283,7 @@
           }
         }));
       }
-      if (!this.gateways.size) throw new Error('No gateway could be reached');
+      if (!this.gateways.size && !this.trackers.length) throw new Error('No tracker or gateway could be reached');
       return { gateways: [...this.gateways.keys()], nodes: [...this.nodes.values()] };
     }
 
@@ -190,9 +297,10 @@
       ];
     }
 
-    /** Providers on all connected gateways, each listed once. */
-    async providers() {
+    /** Providers met through trackers and on all connected gateways. */
+    async providers(topic = 'providers') {
       const seen = new Map();
+      for (const p of await this._meet(topic)) seen.set(p.peerId, p);
       await Promise.all([...this.gateways.values()].map(async gateway => {
         try {
           const reply = await gateway.request('list-providers', 'providers', this.timeout);
@@ -206,6 +314,12 @@
 
     /** Opens a WebRTC connection to one provider. */
     async open(provider) {
+      if (!provider.gateway) {
+        const held = this.peers.get(provider.peerId);
+        if (!held || held.channel.readyState !== 'open') throw new Error('That provider is no longer connected');
+        // The connection stays open until hub.close(), so closing a borrowed handle does nothing.
+        return { list: () => held.list(), fetch: (key, progress) => held.fetch(key, progress), close() {} };
+      }
       const gateway = this.gateways.get(provider.gateway);
       const pc = new RTCPeerConnection({ iceServers: this.iceServers(), iceTransportPolicy: this.relayOnly ? 'relay' : 'all' });
       const channel = pc.createDataChannel('dblockbuster');
@@ -247,7 +361,7 @@
 
     /** Asks every provider what it has; returns the ones offering the title. */
     async find(contentKey) {
-      const matches = await Promise.all((await this.providers()).map(async provider => {
+      const matches = await Promise.all((await this.providers(contentKey)).map(async provider => {
         let session;
         try {
           session = await this.open(provider);
@@ -265,6 +379,9 @@
     }
 
     close() {
+      for (const session of this.peers.values()) session.close();
+      this.peers.clear();
+      for (const ws of this.trackers.splice(0)) ws.close();
       for (const gateway of this.gateways.values()) gateway.close();
       this.gateways.clear();
       this.nodes.clear();
