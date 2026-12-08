@@ -533,6 +533,29 @@
         </div>
 
         <div class="stats-section">
+          <h3>Peer Authentication</h3>
+          <div class="stat-cards">
+            <div class="stat-card">
+              <h3>Node Fingerprint</h3>
+              <span id="sec-auth-fingerprint" class="stat-value" style="font-size:0.8em;font-family:monospace;">-</span>
+            </div>
+            <div class="stat-card">
+              <h3>Authenticated Peers</h3>
+              <span id="sec-auth-peers-count" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+              <h3>Handshakes OK</h3>
+              <span id="sec-auth-success" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+              <h3>Handshakes Failed</h3>
+              <span id="sec-auth-failure" class="stat-value sec-violations">0</span>
+            </div>
+          </div>
+          <div id="sec-auth-peer-list" style="margin-top:0.5em;"></div>
+        </div>
+
+        <div class="stats-section">
           <h3>Events by Category</h3>
           <div id="sec-category-bars" class="quality-bars"></div>
         </div>

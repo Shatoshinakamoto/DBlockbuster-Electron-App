@@ -315,6 +315,24 @@ async function refreshSecurityDashboard() {
       setText('sec-integrity-removed', intData.removed || 0);
       setText('sec-integrity-last', intData.lastRun ? new Date(intData.lastRun).toLocaleTimeString() : 'Never');
     } catch (_) {}
+
+    try {
+      const authRes = await fetch(`http://127.0.0.1:${port}/api/v1/auth/status`);
+      const authData = await authRes.json();
+      setText('sec-auth-fingerprint', authData.fingerprint || '-');
+      setText('sec-auth-peers-count', (authData.authenticatedPeers || []).length);
+      setText('sec-auth-success', (authData.stats || {}).handshakeSuccess || 0);
+      setText('sec-auth-failure', (authData.stats || {}).handshakeFailure || 0);
+      const peerListEl = document.getElementById('sec-auth-peer-list');
+      if (peerListEl && authData.authenticatedPeers && authData.authenticatedPeers.length > 0) {
+        peerListEl.innerHTML = '<table class="security-table"><thead><tr><th>Peer ID</th><th>Fingerprint</th><th>Since</th></tr></thead><tbody>' +
+          authData.authenticatedPeers.map(function(p) {
+            return '<tr><td>' + (p.peerId || '-') + '</td><td style="font-family:monospace;font-size:0.85em;">' + (p.fingerprint || '-') + '</td><td>' + new Date(p.authenticatedAt).toLocaleTimeString() + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      } else if (peerListEl) {
+        peerListEl.innerHTML = '';
+      }
+    } catch (_) {}
   } catch (e) {
     const badge = document.getElementById('security-pkg-status');
     if (badge) {

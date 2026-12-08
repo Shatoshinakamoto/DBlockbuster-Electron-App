@@ -26,9 +26,17 @@ const { isEqual } = require('lodash');
 const { FileIntegrityScanner } = require(path.join(baseDir, 'lib/file-integrity.js'));
 const { AutoUpdater } = require(path.join(baseDir, 'lib/auto-updater.js'));
 
+const { PeerAuthManager } = require(path.join(baseDir, 'lib/peer-auth.js'));
+
 let security;
 try { security = require('@dblockbuster/security'); } catch (_) {}
 const auditLog = security ? new security.AuditLogger({ maxEntries: parseInt(process.env.AUDIT_MAX_ENTRIES, 10) || 5000 }) : null;
+
+var peerAuth = new PeerAuthManager({
+  dataDir: path.join(userDir, '.dblockbuster'),
+  auditLog: auditLog,
+  security: security
+}).init();
 
 const app = express();
 const rateLimit = require('express-rate-limit');
@@ -875,6 +883,15 @@ app.get('/api/v1/security', function(req, res) {
     actionCounts: actionCounts,
     recentEvents: entries.slice(-50).reverse()
   });
+});
+
+app.get('/api/v1/auth/status', function(req, res) {
+  res.json(peerAuth.getStatus());
+});
+
+app.post('/api/v1/auth/keypair/generate', function(req, res) {
+  peerAuth.generateNodeKeyPair();
+  res.json({ fingerprint: peerAuth.getFingerprint() });
 });
 
 function logConnection(entry) {
