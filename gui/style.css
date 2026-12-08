@@ -1691,3 +1691,69 @@ body.theme-purple .tagSelector { background: #2d1452; }
 body.theme-purple .stat-card { background: #2d1452; border-color: #531a99; }
 body.theme-purple .settings-group { background: #2d1452; border-color: #531a99; }
 body.theme-purple .stats-section { background: #2d1452; border-color: #531a99; }
+body.theme-purple .security-table { background: #2d1452; }
+body.theme-purple .security-table th { background: #531a99; }
+body.theme-purple .security-badge-active { background: rgba(81,45,168,0.4); color: #bb86fc; }
+
+/* ============================================
+   SECURITY DASHBOARD
+   ============================================ */
+.security-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin-bottom: 1.5em;
+  padding: 0.8em 1em;
+  background: #2a2a3a;
+  border-radius: 8px;
+}
+.security-badge {
+  padding: 0.3em 0.8em;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.security-badge-active { background: rgba(35,134,54,0.3); color: #3fb950; }
+.security-badge-inactive { background: rgba(218,54,51,0.3); color: #f85149; }
+.security-badge-unknown { background: rgba(136,136,136,0.3); color: #888; }
+.security-refresh-time { color: #888; font-size: 0.85rem; }
+.sec-violations { color: #f85149; }
+
+.security-event-log {
+  max-height: 500px;
+  overflow-y: auto;
+  border-radius: 6px;
+}
+.security-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #1e1e1e;
+  font-size: 0.85rem;
+}
+.security-table th {
+  background: #363845;
+  color: #ccc;
+  padding: 0.6em 0.8em;
+  text-align: left;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.security-table td {
+  padding: 0.5em 0.8em;
+  border-bottom: 1px solid #333;
+  color: #ddd;
+  vertical-align: top;
+}
+.security-table tr:hover { background: rgba(129,40,238,0.1); }
+.security-table .cat-security { color: #f85149; font-weight: 600; }
+.security-table .cat-stream { color: #58a6ff; }
+.security-table .cat-connection { color: #3fb950; }
+.security-table .act-error { color: #f85149; }
+.security-table .act-violation { color: #f0883e; }
+.security-table .detail-cell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+body.theme-light .security-status-bar { background: #e8e8e8; }
+body.theme-light .security-table { background: #fff; }
+body.theme-light .security-table th { background: #ddd; color: #333; }
+body.theme-light .security-table td { color: #222; border-bottom-color: #ddd; }

@@ -478,6 +478,70 @@
     <!-- END of The Add File Tab -->
 
   </div>
+
+    <!-- Beginning of Security Tab -->
+    <input type="radio" id="tabsecurity" name="mytabs">
+    <label class="tagSelector" for="tabsecurity" id="tabsecuritylabel" onclick="window.securityApi.startAutoRefresh()"><b>Security</b></label>
+    <div class="tab">
+      <h2 class="mainTitle">Security Dashboard</h2>
+      <div class="stats-dashboard">
+        <div class="security-status-bar">
+          <span id="security-pkg-status" class="security-badge security-badge-unknown">Checking...</span>
+          <span id="security-last-refresh" class="security-refresh-time"></span>
+          <button class="settings-btn" onclick="window.securityApi.refresh()" style="margin-left:auto;padding:0.4em 1em;font-size:0.85rem;">Refresh</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3>Total Events</h3>
+            <span id="sec-total-events" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Violations</h3>
+            <span id="sec-violations" class="stat-value sec-violations">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Streams</h3>
+            <span id="sec-streams" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Connections</h3>
+            <span id="sec-connections" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Events by Category</h3>
+          <div id="sec-category-bars" class="quality-bars"></div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Events by Action</h3>
+          <div id="sec-action-bars" class="quality-bars"></div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Recent Security Events</h3>
+          <div class="security-event-log">
+            <table id="sec-event-table" class="security-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Category</th>
+                  <th>Action</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="sec-event-body">
+                <tr><td colspan="4" style="color:#888;text-align:center;">No events yet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- End of Security Tab -->
+
     <!-- Beginning of Statistics Tab -->
     <input type="radio" id="tabstats" name="mytabs">
     <label class="tagSelector" for="tabstats" id="tabstatslabel"><b>Statistics</b></label>

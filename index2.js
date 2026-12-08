@@ -795,10 +795,22 @@ app.get('/api/v1/streams', function(req, res) {
 });
 
 app.get('/api/v1/security', function(req, res) {
+  const entries = auditLog ? auditLog.getEntries() : [];
+  const categoryCounts = {};
+  const actionCounts = {};
+  let violations = 0;
+  for (const e of entries) {
+    categoryCounts[e.category] = (categoryCounts[e.category] || 0) + 1;
+    actionCounts[e.action] = (actionCounts[e.action] || 0) + 1;
+    if (e.category === 'security' || e.action === 'error') violations++;
+  }
   res.json({
-    package: security ? true : false,
-    auditEntries: auditLog ? auditLog.getEntries().length : 0,
-    recentEvents: auditLog ? auditLog.getEntries().slice(-20) : []
+    package: !!security,
+    totalEntries: entries.length,
+    violations: violations,
+    categoryCounts: categoryCounts,
+    actionCounts: actionCounts,
+    recentEvents: entries.slice(-50).reverse()
   });
 });
 
