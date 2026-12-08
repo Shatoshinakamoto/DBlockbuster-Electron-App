@@ -25,6 +25,11 @@ const Notification = quietable(require('electron').Notification || class { show(
 const jwt = require('jsonwebtoken');
 const getmac = require('getmac');
 const { isEqual } = require('lodash');
+
+let security;
+try { security = require('@dblockbuster/security'); } catch (_) {}
+const auditLog = security ? new security.AuditLogger({ maxEntries: 5000 }) : null;
+
 const app = express();
 
 var retries = 0;
@@ -225,12 +230,15 @@ async function startP2PService (){
     console.log('Content scanned:', scannedCount, 'files available for P2P streaming');
     contentServer.on('stream-started', ({ streamId, contentKey, size }) => {
       console.log('Stream started:', streamId, contentKey, 'size:', size);
+      if (auditLog) auditLog.log({ category: 'stream', action: 'start', details: { streamId, contentKey, size } });
     });
     contentServer.on('stream-complete', ({ streamId, bytesSent }) => {
       console.log('Stream complete:', streamId, 'sent:', bytesSent, 'bytes');
+      if (auditLog) auditLog.log({ category: 'stream', action: 'complete', details: { streamId, bytesSent } });
     });
     contentServer.on('stream-error', ({ streamId, error }) => {
       console.log('Stream error:', streamId, error);
+      if (auditLog) auditLog.log({ category: 'stream', action: 'error', details: { streamId, error } });
     });
 
     iceRegistry.startHealthChecks();
@@ -784,6 +792,14 @@ app.get('/api/v1/streams', function(req, res) {
     return res.status(503).json({ error: 'Content server not initialized' });
   }
   res.json({ streams: contentServer.getActiveStreams() });
+});
+
+app.get('/api/v1/security', function(req, res) {
+  res.json({
+    package: security ? true : false,
+    auditEntries: auditLog ? auditLog.getEntries().length : 0,
+    recentEvents: auditLog ? auditLog.getEntries().slice(-20) : []
+  });
 });
 
 async function cleanupAndExit() {

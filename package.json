@@ -11,6 +11,7 @@
     "url": "https://github.com/shatoshinakamoto/dblockbuster-electron-app"
   },
   "dependencies": {
+    "@dblockbuster/security": "github:shatoshinakamoto/dblockbuster-security",
     "@libp2p/bootstrap": "^12.0.39",
     "@libp2p/circuit-relay-v2": "^4.2.19",
     "@libp2p/identify": "^4.1.20",

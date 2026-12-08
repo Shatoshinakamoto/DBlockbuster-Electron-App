@@ -26,9 +26,9 @@ DBlockbuster is a decentralized movie and TV show providing network. The system 
 │                     │                                        │
 │              ┌──────┴───────┐                               │
 │              │   Security   │                               │
-│              │    Layer     │                               │
-│              │  (Tamper     │                               │
-│              │   Detection) │                               │
+│              │    Library   │                               │
+│              │(@dblockbuster│                               │
+│              │  /security)  │                               │
 │              └──────────────┘                               │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -37,7 +37,8 @@ DBlockbuster is a decentralized movie and TV show providing network. The system 
 |---|---|---|
 | [DBlockbuster-Electron-App](https://github.com/shatoshinakamoto/dblockbuster-electron-app) | **Public** | Provider desktop app — this repo |
 | [dblockbuster-old-private](https://github.com/shatoshinakamoto/dblockbuster-old-private) | Private | Gateway server, relay nodes, admin/moderation panel |
-| [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) | Private | General security library (`@dblockbuster/security`): tamper detection, Merkle verification, WebRTC/STUN/TURN hardening, chunk/content hashing, peer auth, rate limiting, audit, threat detection, encryption. Not yet imported by this app |
+| [Streampal](https://github.com/shatoshinakamoto/streampal) | **Public** | Viewer PWA — browse, search and watch from the network |
+| [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) | Private | General security library (`@dblockbuster/security`): tamper detection, Merkle verification, WebRTC/STUN/TURN hardening, chunk/content hashing, peer auth, rate limiting, audit, threat detection, encryption |
 
 ## Features
 
@@ -49,7 +50,9 @@ DBlockbuster is a decentralized movie and TV show providing network. The system 
 - **Gateway Connection** — Authenticates with the DBlockbuster gateway using RSA key pairs and JWT challenge-response, then announces providable content.
 - **Local SQLite Database** — Tracks all registered movies and TV episodes in `~/DBlockbuster/ElectronApp/database.sqlite3`.
 - **System Tray** — Minimises to the system tray so the provider keeps running in the background.
-- **Tamper Detection** — The app checks its own files (`lib/utilities/tCheck.js`) when answering gateway challenges. [dblockbuster-security](https://github.com/shatoshinakamoto/dblockbuster-security) is now a broader security library and is not yet imported here.
+- **Security Integration** — Uses `@dblockbuster/security` for content chunk hashing and audit logging. The app checks its own files (`lib/utilities/tCheck.js`) when answering gateway challenges. Falls back to built-in crypto when the security package is unavailable.
+- **libp2p Peer Discovery** — Finds providers through libp2p alongside WebTorrent trackers and WebSocket gateways.
+- **Node Roles** — Optionally run a STUN server, TURN relay, or WebSocket signaling gateway to help others on the network.
 
 ## Prerequisites
 
@@ -126,6 +129,7 @@ The app exposes these local HTTP endpoints:
 | `/api/v1/status` | GET | Provider status and stats |
 | `/api/v1/webrtc/offer` | POST | WebRTC signaling offer |
 | `/api/v1/webrtc/ice-candidate` | POST | WebRTC ICE candidate exchange |
+| `/api/v1/security` | GET | Security package status and recent audit log |
 
 For TV shows, add `&season=` and `&episode=` query parameters to video endpoints.
 
@@ -161,8 +165,15 @@ config.json           — Default configuration
 gui/                  — Frontend HTML, CSS, and scripts
 lib/
   api-client.js       — Gateway HTTP API client
+  content-server.js   — P2P content streaming with chunk hashing
   db.js               — SQLite database helpers
+  ice-registry.js     — ICE server discovery and health checks
+  node-roles.js       — STUN/TURN/signaling node role manager
+  public-ice-servers.json — Shared fallback ICE server list
+  signaling-gateway.js — WebSocket signaling for WebRTC peers
   status.js           — Status display for renderer
+  stun-server.js      — STUN server (RFC 5389)
+  turn-server.js      — TURN relay (RFC 8656)
   utils.js            — GUI utility functions
   webrtc.js           — WebRTC STUN/TURN relay module
   utilities/
@@ -170,6 +181,10 @@ lib/
     s.js              — Security environment setup
     tCheck.js         — Tamper detection (Merkle hash verification)
     utility.js        — Crypto, WebSocket, and helper utilities
+web/
+  dblockbuster-hub.js — Browser library for viewers (Streampal)
+  dblockbuster-libp2p.js — libp2p browser bundle
+  dblockbuster-sw.js  — Service worker for range-request streaming
 cloudflared/          — Bundled Cloudflare tunnel wrapper for Electron
 build/                — App icons and installer assets
 ```
