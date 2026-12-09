@@ -11,7 +11,7 @@
     "url": "https://github.com/shatoshinakamoto/dblockbuster-electron-app"
   },
   "dependencies": {
-    "@dblockbuster/security": "github:shatoshinakamoto/dblockbuster-security",
+    "@dblockbuster/security": "file:vendor/dblockbuster-security-1.0.0.tgz",
     "@libp2p/bootstrap": "^12.0.39",
     "@libp2p/circuit-relay-v2": "^4.2.19",
     "@libp2p/identify": "^4.1.20",
@@ -69,8 +69,16 @@
     "dmg": {
       "icon": "build/Logo.png"
     },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "build/Logo.png",
+      "category": "public.app-category.entertainment"
+    },
     "linux": {
-      "category": "Usual Applications",
+      "category": "AudioVideo",
       "maintainer": "Shatoshinakamoto",
       "target": [
         "AppImage"

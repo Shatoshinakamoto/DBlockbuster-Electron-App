@@ -1753,6 +1753,43 @@ body.theme-purple .security-badge-active { background: rgba(81,45,168,0.4); colo
 .security-table .act-violation { color: #f0883e; }
 .security-table .detail-cell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* ============================================
+   NETWORK OVERVIEW
+   ============================================ */
+.net-identity {
+  background: #1e1e1e;
+  border-radius: 4px;
+  padding: 1em;
+}
+.net-roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1em;
+}
+.net-role-card {
+  background: #1e1e1e;
+  border: 1px solid #444;
+  border-radius: 8px;
+  padding: 1em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5em;
+  color: #ccc;
+  font-size: 0.95em;
+}
+.net-role-icon {
+  font-size: 1.5em;
+  color: #888;
+}
+.net-role-icon.active { color: #3fb950; }
+.net-role-icon.inactive { color: #888; }
+
+body.theme-light .net-identity { background: #fff; }
+body.theme-light .net-role-card { background: #fff; border-color: #ccc; }
+body.theme-purple .net-identity { background: #1a0a2e; }
+body.theme-purple .net-role-card { background: #2d1452; border-color: #531a99; }
+
 body.theme-light .security-status-bar { background: #e8e8e8; }
 body.theme-light .security-table { background: #fff; }
 body.theme-light .security-table th { background: #ddd; color: #333; }

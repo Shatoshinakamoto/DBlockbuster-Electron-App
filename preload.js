@@ -306,6 +306,33 @@ async function refreshSecurityDashboard() {
     renderBarChart('sec-category-bars', data.categoryCounts);
     renderBarChart('sec-action-bars', data.actionCounts);
     renderEventTable(data.recentEvents || []);
+
+    try {
+      const intRes = await fetch(`http://127.0.0.1:${port}/api/v1/file-integrity`);
+      const intData = await intRes.json();
+      setText('sec-integrity-status', intData.enabled ? 'Active' : 'Disabled');
+      setText('sec-integrity-scanned', intData.scanned || 0);
+      setText('sec-integrity-removed', intData.removed || 0);
+      setText('sec-integrity-last', intData.lastRun ? new Date(intData.lastRun).toLocaleTimeString() : 'Never');
+    } catch (_) {}
+
+    try {
+      const authRes = await fetch(`http://127.0.0.1:${port}/api/v1/auth/status`);
+      const authData = await authRes.json();
+      setText('sec-auth-fingerprint', authData.fingerprint || '-');
+      setText('sec-auth-peers-count', (authData.authenticatedPeers || []).length);
+      setText('sec-auth-success', (authData.stats || {}).handshakeSuccess || 0);
+      setText('sec-auth-failure', (authData.stats || {}).handshakeFailure || 0);
+      const peerListEl = document.getElementById('sec-auth-peer-list');
+      if (peerListEl && authData.authenticatedPeers && authData.authenticatedPeers.length > 0) {
+        peerListEl.innerHTML = '<table class="security-table"><thead><tr><th>Peer ID</th><th>Fingerprint</th><th>Since</th></tr></thead><tbody>' +
+          authData.authenticatedPeers.map(function(p) {
+            return '<tr><td>' + (p.peerId || '-') + '</td><td style="font-family:monospace;font-size:0.85em;">' + (p.fingerprint || '-') + '</td><td>' + new Date(p.authenticatedAt).toLocaleTimeString() + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      } else if (peerListEl) {
+        peerListEl.innerHTML = '';
+      }
+    } catch (_) {}
   } catch (e) {
     const badge = document.getElementById('security-pkg-status');
     if (badge) {
@@ -378,6 +405,293 @@ function stopSecurityAutoRefresh() {
 }
 
 // ============================================
+// NETWORK OVERVIEW API
+// ============================================
+contextBridge.exposeInMainWorld('networkApi', {
+  refresh: () => refreshNetworkOverview(),
+});
+
+async function refreshNetworkOverview() {
+  const port = configJSON.http_port || 2097;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/network-overview`);
+    const d = await res.json();
+
+    setText('net-provider', d.provider || 'Unknown');
+    setText('net-uptime', formatUptime(d.uptime));
+    setText('net-memory', d.memory + ' MB');
+    setText('net-ice-mode', (d.iceMode || 'auto').toUpperCase());
+
+    const apiEl = document.getElementById('net-api');
+    if (apiEl) {
+      apiEl.textContent = d.apiConnected ? 'Yes' : 'No';
+      apiEl.className = 'health-indicator ' + (d.apiConnected ? 'health-good' : 'health-bad');
+    }
+
+    const roles = d.roles || {};
+    setRoleStatus('provider', roles.provider);
+    setRoleStatus('stun', roles.stun);
+    setRoleStatus('turn', roles.turn);
+    setRoleStatus('signaling', roles.signaling);
+
+    setText('net-peers', d.connections ? d.connections.totalPeers : 0);
+    setText('net-content', d.contentCount || 0);
+    setText('net-streams', d.activeStreams || 0);
+    setText('net-p2p-mode', d.p2pRunning ? 'ON' : 'OFF');
+
+    const p2pEl = document.getElementById('net-p2p-mode');
+    if (p2pEl) p2pEl.style.color = d.p2pRunning ? '#3fb950' : '#f85149';
+
+    const modeBars = document.getElementById('net-mode-bars');
+    if (modeBars && d.connections && d.connections.byMode) {
+      const modes = d.connections.byMode;
+      const entries = Object.entries(modes).filter(([, v]) => v > 0);
+      if (entries.length === 0) {
+        modeBars.innerHTML = '<p style="color:#888;margin:0.5em 0;">No active connections</p>';
+      } else {
+        const max = Math.max(...entries.map(([, v]) => v)) || 1;
+        const colors = { p2p: '#3fb950', stun: '#58a6ff', turn: '#f0883e' };
+        modeBars.innerHTML = entries.map(([key, count]) => {
+          const pct = Math.round((count / max) * 100);
+          return `<div class="quality-bar-item">
+            <div class="quality-bar-label">${key.toUpperCase()}</div>
+            <div class="quality-bar-track"><div class="quality-bar-fill" style="width:${pct}%;background:${colors[key] || '#8128ee'};"></div></div>
+            <div class="quality-bar-count">${count}</div>
+          </div>`;
+        }).join('');
+      }
+    }
+  } catch (e) {
+    console.log('Network overview error:', e);
+  }
+}
+
+function setRoleStatus(role, active) {
+  const icon = document.getElementById(`role-${role}-icon`);
+  const status = document.getElementById(`role-${role}-status`);
+  if (icon) icon.className = 'net-role-icon ' + (active ? 'active' : 'inactive');
+  if (status) {
+    status.textContent = active ? 'Running' : 'Off';
+    status.className = 'health-indicator ' + (active ? 'health-good' : 'health-unknown');
+  }
+}
+
+function formatUptime(seconds) {
+  if (!seconds) return '-';
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  if (h > 0) return `${h}h ${m}m ${s}s`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+// ============================================
+// CONTENT MANAGEMENT API
+// ============================================
+let contentMgmtData = [];
+
+contextBridge.exposeInMainWorld('contentMgmtApi', {
+  refresh: () => refreshContentMgmt(),
+  filter: (q) => filterContentTable(q),
+});
+
+async function refreshContentMgmt() {
+  const port = configJSON.http_port || 2097;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/content-details`);
+    const d = await res.json();
+    contentMgmtData = d.content || [];
+
+    const movies = contentMgmtData.filter(c => c.type === 'movie');
+    const tv = contentMgmtData.filter(c => c.type === 'tv');
+    const totalSize = contentMgmtData.reduce((s, c) => s + (c.size || 0), 0);
+
+    setText('cm-total', contentMgmtData.length);
+    setText('cm-movies', movies.length);
+    setText('cm-tv', tv.length);
+    setText('cm-size', formatBytes(totalSize));
+
+    renderContentTable(contentMgmtData);
+  } catch (e) {
+    console.log('Content management error:', e);
+  }
+}
+
+function filterContentTable(query) {
+  const q = (query || '').toLowerCase();
+  if (!q) return renderContentTable(contentMgmtData);
+  const filtered = contentMgmtData.filter(c =>
+    (c.name || '').toLowerCase().includes(q) || String(c.tmdbId).includes(q)
+  );
+  renderContentTable(filtered);
+}
+
+function renderContentTable(items) {
+  const tbody = document.getElementById('cm-tbody');
+  if (!tbody) return;
+  if (items.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:#888;text-align:center;">No content found</td></tr>';
+    return;
+  }
+  tbody.innerHTML = items.map(c => {
+    const typeLabel = c.type === 'tv' ? `TV S${c.season}E${c.episode}` : 'Movie';
+    const statusClass = c.exists ? 'health-good' : 'health-bad';
+    const statusText = c.exists ? 'OK' : 'Missing';
+    return `<tr>
+      <td><span class="${c.type === 'movie' ? 'cat-stream' : 'cat-connection'}">${typeLabel}</span></td>
+      <td>${escHtml(c.name || 'Unknown')}</td>
+      <td>${c.tmdbId}</td>
+      <td>${c.quality || '-'}</td>
+      <td>${formatBytes(c.size)}</td>
+      <td><span class="health-indicator ${statusClass}" style="font-size:0.8em;">${statusText}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function formatBytes(bytes) {
+  if (!bytes || bytes === 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  return (bytes / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0) + ' ' + units[i];
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ============================================
+// CONNECTION LOG API
+// ============================================
+let connLogData = [];
+
+contextBridge.exposeInMainWorld('connLogApi', {
+  refresh: () => refreshConnLog(),
+  filter: (type) => filterConnLog(type),
+});
+
+async function refreshConnLog() {
+  const port = configJSON.http_port || 2097;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/connection-log?limit=100`);
+    const d = await res.json();
+    connLogData = d.entries || [];
+
+    setText('cl-total', d.total || 0);
+    setText('cl-webrtc', connLogData.filter(e => e.type === 'webrtc').length);
+    setText('cl-ws', connLogData.filter(e => e.type === 'websocket').length);
+    setText('cl-streams', connLogData.filter(e => e.type === 'stream').length);
+
+    const filterVal = document.getElementById('cl-filter');
+    renderConnLogTable(filterVal ? filterVal.value : 'all');
+  } catch (e) {
+    console.log('Connection log error:', e);
+  }
+}
+
+function filterConnLog(type) {
+  renderConnLogTable(type);
+}
+
+function renderConnLogTable(type) {
+  const tbody = document.getElementById('cl-tbody');
+  if (!tbody) return;
+  const items = type === 'all' ? connLogData : connLogData.filter(e => e.type === type);
+  if (items.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:#888;text-align:center;">No connections logged</td></tr>';
+    return;
+  }
+  const typeColors = { webrtc: 'cat-connection', websocket: 'cat-stream', stream: 'cat-security' };
+  tbody.innerHTML = items.map(e => {
+    const time = e.timestamp ? new Date(e.timestamp).toLocaleTimeString() : '-';
+    const bytes = e.bytes ? formatBytes(e.bytes) : '-';
+    return `<tr>
+      <td>${time}</td>
+      <td><span class="${typeColors[e.type] || ''}">${e.type || '-'}</span></td>
+      <td>${e.action || '-'}</td>
+      <td>${escHtml(e.peer || '-')}</td>
+      <td class="detail-cell" title="${escHtml(e.detail || '')}">${escHtml(e.detail || '-')}</td>
+      <td>${bytes}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ============================================
+// UPDATER API
+// ============================================
+contextBridge.exposeInMainWorld('updaterApi', {
+  refresh: () => refreshUpdater(),
+  checkNow: () => checkForUpdates(),
+});
+
+async function refreshUpdater() {
+  const port = configJSON.http_port || 2097;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/updates`);
+    const d = await res.json();
+    setText('upd-current', d.currentVersion || '-');
+    setText('upd-latest', d.latestVersion || 'Not checked');
+    const badge = document.getElementById('upd-badge');
+    if (badge) {
+      badge.textContent = d.updateAvailable ? 'Update Available' : 'Up to date';
+      badge.className = d.updateAvailable ? 'stat-value cat-violation' : 'stat-value cat-system';
+    }
+    setText('upd-checking', d.checking ? 'Active' : 'Stopped');
+  } catch (e) {
+    console.log('Updater refresh error:', e);
+  }
+}
+
+async function checkForUpdates() {
+  const port = configJSON.http_port || 2097;
+  const btn = document.getElementById('upd-check-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Checking...'; }
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/updates/check`, { method: 'POST' });
+    const d = await res.json();
+    await refreshUpdater();
+  } catch (e) {
+    console.log('Update check error:', e);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Check Now'; }
+  }
+}
+
+// ============================================
+// SETTINGS API
+// ============================================
+contextBridge.exposeInMainWorld('settingsInfoApi', {
+  refresh: () => refreshSettingsInfo(),
+});
+
+async function refreshSettingsInfo() {
+  const port = configJSON.http_port || 2097;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/settings`);
+    const d = await res.json();
+    const roles = d.nodeRoles || {};
+    const rolesList = document.getElementById('si-roles');
+    if (rolesList) {
+      const entries = Object.entries(roles);
+      if (entries.length === 0) {
+        rolesList.innerHTML = '<span style="color:#888;">No roles configured</span>';
+      } else {
+        rolesList.innerHTML = entries.map(([name, enabled]) =>
+          `<span class="net-role-icon ${enabled ? 'active' : 'inactive'}" title="${name}">${name}</span>`
+        ).join(' ');
+      }
+    }
+    setText('si-bandwidth', d.bandwidthLimit ? formatBytes(d.bandwidthLimit) + '/s' : 'Unlimited');
+    setText('si-port', d.httpPort);
+    setText('si-ice', d.iceMode);
+    setText('si-scan-interval', Math.round((d.scanInterval || 1800000) / 60000) + ' min');
+    setText('si-update-interval', Math.round((d.updateCheckInterval || 3600000) / 60000) + ' min');
+  } catch (e) {
+    console.log('Settings info error:', e);
+  }
+}
+
+// ============================================
 // STATISTICS API
 // ============================================
 contextBridge.exposeInMainWorld('statsApi', {
@@ -425,48 +739,64 @@ function loadDatabaseStats() {
   }
 }
 
-function runIntegrityCheck() {
+async function runIntegrityCheck() {
+  const port = configJSON.http_port || 2097;
+  const resultsDiv = document.getElementById('integrity-results');
+  const summaryDiv = document.getElementById('integrity-summary');
+  const listEl = document.getElementById('integrity-list');
+
   try {
-    const dbr = getDBr();
-    const movieFiles = dbr.prepare('SELECT Id, FilePath, Quality FROM Movies').all();
-    const tvFiles = dbr.prepare('SELECT Id, FilePath, Season, Episode, Quality FROM TVShows').all();
-    const allFiles = [...movieFiles.map(f => ({ ...f, type: 'movie' })), ...tvFiles.map(f => ({ ...f, type: 'tv' }))];
-
-    let valid = 0;
-    let missing = 0;
-    const results = [];
-
-    for (const file of allFiles) {
-      const filePath = file.FilePath.toString().replace(/^"(.*)"$/, '$1');
-      const exists = fs.existsSync(filePath);
-      if (exists) {
-        valid++;
-      } else {
-        missing++;
-        results.push({ path: filePath, type: file.type, id: file.Id, quality: file.Quality });
-      }
-    }
-
-    const resultsDiv = document.getElementById('integrity-results');
-    const summaryDiv = document.getElementById('integrity-summary');
-    const listEl = document.getElementById('integrity-list');
+    summaryDiv.className = 'integrity-summary';
+    summaryDiv.textContent = 'Scanning files for malformation...';
     resultsDiv.style.display = '';
 
-    if (missing === 0) {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/file-integrity/scan`, { method: 'POST' });
+    const data = await res.json();
+
+    if (data.removed === 0) {
       summaryDiv.className = 'integrity-summary all-good';
-      summaryDiv.textContent = `All ${valid} file paths verified successfully.`;
+      summaryDiv.textContent = `All ${data.scanned} files verified. No malformed files found.`;
       listEl.innerHTML = '';
     } else {
       summaryDiv.className = 'integrity-summary has-issues';
-      summaryDiv.textContent = `${missing} missing file(s) out of ${valid + missing} total.`;
-      listEl.innerHTML = results.map(r =>
-        `<li class="missing">[${r.type.toUpperCase()}] ID:${r.id} ${r.quality} - ${r.path}</li>`
+      summaryDiv.textContent = `${data.removed} malformed file(s) removed out of ${data.scanned} scanned.`;
+      listEl.innerHTML = (data.errors || []).map(e =>
+        `<li class="missing">${e}</li>`
       ).join('');
     }
 
-    trackNotification('Integrity Check', `${valid} valid, ${missing} missing out of ${valid + missing} files`);
+    trackNotification('Integrity Scan', `${data.scanned} scanned, ${data.removed} malformed removed`);
   } catch (e) {
-    console.log('Integrity check error:', e);
+    try {
+      const dbr = getDBr();
+      const movieFiles = dbr.prepare('SELECT Id, FilePath, Quality FROM Movies').all();
+      const tvFiles = dbr.prepare('SELECT Id, FilePath, Season, Episode, Quality FROM TVShows').all();
+      const allFiles = [...movieFiles.map(f => ({ ...f, type: 'movie' })), ...tvFiles.map(f => ({ ...f, type: 'tv' }))];
+      let valid = 0, missing = 0;
+      const results = [];
+      for (const file of allFiles) {
+        const filePath = file.FilePath.toString().replace(/^"(.*)"$/, '$1');
+        if (fs.existsSync(filePath)) { valid++; } else {
+          missing++;
+          results.push({ path: filePath, type: file.type, id: file.Id, quality: file.Quality });
+        }
+      }
+      resultsDiv.style.display = '';
+      if (missing === 0) {
+        summaryDiv.className = 'integrity-summary all-good';
+        summaryDiv.textContent = `All ${valid} file paths verified successfully.`;
+        listEl.innerHTML = '';
+      } else {
+        summaryDiv.className = 'integrity-summary has-issues';
+        summaryDiv.textContent = `${missing} missing file(s) out of ${valid + missing} total.`;
+        listEl.innerHTML = results.map(r =>
+          `<li class="missing">[${r.type.toUpperCase()}] ID:${r.id} ${r.quality} - ${r.path}</li>`
+        ).join('');
+      }
+      trackNotification('Integrity Check', `${valid} valid, ${missing} missing out of ${valid + missing} files`);
+    } catch (err) {
+      console.log('Integrity check error:', err);
+    }
   }
 }
 
@@ -601,6 +931,12 @@ function loadSettingsUI() {
   document.getElementById('setting-auto-connect').checked = configJSON.websocket || false;
   document.getElementById('setting-max-files').value = configJSON.maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops || 20;
   document.getElementById('setting-ice-mode').value = configJSON.ice_mode || 'auto';
+  var bw = configJSON.bandwidth || {};
+  var conn = configJSON.connections || {};
+  document.getElementById('setting-per-peer-limit').value = (bw.perPeerLimit || 0) / 1048576;
+  document.getElementById('setting-total-limit').value = (bw.totalLimit || 0) / 1048576;
+  document.getElementById('setting-max-peers').value = conn.maxPeers || 10;
+  document.getElementById('setting-queue-size').value = conn.queueSize || 5;
   const savedTheme = localStorage.getItem('db_theme') || 'dark';
   document.getElementById('setting-theme').value = savedTheme;
   applyTheme(savedTheme);
@@ -614,6 +950,16 @@ function saveSettings() {
       config.websocket = document.getElementById('setting-auto-connect').checked;
       config.maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops = parseInt(document.getElementById('setting-max-files').value) || 20;
       config.ice_mode = document.getElementById('setting-ice-mode').value;
+      var perPeer = parseFloat(document.getElementById('setting-per-peer-limit').value) || 0;
+      var total = parseFloat(document.getElementById('setting-total-limit').value) || 0;
+      config.bandwidth = {
+        perPeerLimit: Math.round(perPeer * 1048576),
+        totalLimit: Math.round(total * 1048576)
+      };
+      config.connections = {
+        maxPeers: parseInt(document.getElementById('setting-max-peers').value) || 10,
+        queueSize: parseInt(document.getElementById('setting-queue-size').value) || 5
+      };
       collectNetworkSettings(config);
     }));
     ipcRenderer.invoke('settings:apply');
@@ -722,6 +1068,10 @@ window.onload = function() {
       } else {
         stopSecurityAutoRefresh();
       }
+      if (radio.id === 'tabnetwork') refreshNetworkOverview();
+      if (radio.id === 'tabcontent') refreshContentMgmt();
+      if (radio.id === 'tabconnlog') refreshConnLog();
+      if (radio.id === 'tabsettings') { refreshSettingsInfo(); refreshUpdater(); }
     });
   });
 };

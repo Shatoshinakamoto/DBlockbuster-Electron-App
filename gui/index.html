@@ -511,6 +511,51 @@
         </div>
 
         <div class="stats-section">
+          <h3>File Integrity Scanner</h3>
+          <div class="stat-cards">
+            <div class="stat-card">
+              <h3>Scanner</h3>
+              <span id="sec-integrity-status" class="stat-value">-</span>
+            </div>
+            <div class="stat-card">
+              <h3>Files Scanned</h3>
+              <span id="sec-integrity-scanned" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+              <h3>Malformed Removed</h3>
+              <span id="sec-integrity-removed" class="stat-value sec-violations">0</span>
+            </div>
+            <div class="stat-card">
+              <h3>Last Scan</h3>
+              <span id="sec-integrity-last" class="stat-value" style="font-size:0.9em;">Never</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Peer Authentication</h3>
+          <div class="stat-cards">
+            <div class="stat-card">
+              <h3>Node Fingerprint</h3>
+              <span id="sec-auth-fingerprint" class="stat-value" style="font-size:0.8em;font-family:monospace;">-</span>
+            </div>
+            <div class="stat-card">
+              <h3>Authenticated Peers</h3>
+              <span id="sec-auth-peers-count" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+              <h3>Handshakes OK</h3>
+              <span id="sec-auth-success" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+              <h3>Handshakes Failed</h3>
+              <span id="sec-auth-failure" class="stat-value sec-violations">0</span>
+            </div>
+          </div>
+          <div id="sec-auth-peer-list" style="margin-top:0.5em;"></div>
+        </div>
+
+        <div class="stats-section">
           <h3>Events by Category</h3>
           <div id="sec-category-bars" class="quality-bars"></div>
         </div>
@@ -541,6 +586,170 @@
       </div>
     </div>
     <!-- End of Security Tab -->
+
+    <!-- Beginning of Network Overview Tab -->
+    <input type="radio" id="tabnetwork" name="mytabs">
+    <label class="tagSelector" for="tabnetwork" id="tabnetworklabel" onclick="window.networkApi.refresh()"><b>Network</b></label>
+    <div class="tab">
+      <h2 class="mainTitle">Network Overview</h2>
+      <div class="stats-dashboard">
+        <div class="stats-section">
+          <h3>Node Identity</h3>
+          <div class="net-identity">
+            <div class="health-row"><span>Provider Name</span><span id="net-provider" class="stat-value" style="font-size:1.2em;">-</span></div>
+            <div class="health-row"><span>Uptime</span><span id="net-uptime">-</span></div>
+            <div class="health-row"><span>Memory Usage</span><span id="net-memory">-</span></div>
+            <div class="health-row"><span>ICE Mode</span><span id="net-ice-mode">-</span></div>
+            <div class="health-row"><span>Gateway Connected</span><span id="net-api" class="health-indicator health-unknown">-</span></div>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Active Roles</h3>
+          <div class="net-roles">
+            <div class="net-role-card"><span class="net-role-icon" id="role-provider-icon">&#9679;</span><span>Provider</span><span id="role-provider-status" class="health-indicator health-unknown">Off</span></div>
+            <div class="net-role-card"><span class="net-role-icon" id="role-stun-icon">&#9679;</span><span>STUN</span><span id="role-stun-status" class="health-indicator health-unknown">Off</span></div>
+            <div class="net-role-card"><span class="net-role-icon" id="role-turn-icon">&#9679;</span><span>TURN</span><span id="role-turn-status" class="health-indicator health-unknown">Off</span></div>
+            <div class="net-role-card"><span class="net-role-icon" id="role-signaling-icon">&#9679;</span><span>Signaling</span><span id="role-signaling-status" class="health-indicator health-unknown">Off</span></div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3>Peers</h3>
+            <span id="net-peers" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Content Files</h3>
+            <span id="net-content" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Active Streams</h3>
+            <span id="net-streams" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>P2P Mode</h3>
+            <span id="net-p2p-mode" class="stat-value" style="font-size:1.5em;">-</span>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Connection Modes</h3>
+          <div id="net-mode-bars" class="quality-bars"></div>
+        </div>
+      </div>
+    </div>
+    <!-- End of Network Overview Tab -->
+
+    <!-- Beginning of Content Management Tab -->
+    <input type="radio" id="tabcontent" name="mytabs">
+    <label class="tagSelector" for="tabcontent" id="tabcontentlabel" onclick="window.contentMgmtApi.refresh()"><b>Content</b></label>
+    <div class="tab">
+      <h2 class="mainTitle">Content Management</h2>
+      <div class="stats-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3>Total Files</h3>
+            <span id="cm-total" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Movies</h3>
+            <span id="cm-movies" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>TV Episodes</h3>
+            <span id="cm-tv" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Total Size</h3>
+            <span id="cm-size" class="stat-value" style="font-size:1.5em;">0 B</span>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Content Library</h3>
+          <div style="margin-bottom:0.8em;">
+            <input type="text" id="cm-search" class="settings-input" placeholder="Search by name or TMDB ID..." style="width:100%;max-width:400px;" oninput="window.contentMgmtApi.filter(this.value)">
+          </div>
+          <div class="security-event-log" style="max-height:600px;">
+            <table class="security-table" id="cm-table">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Name</th>
+                  <th>TMDB ID</th>
+                  <th>Quality</th>
+                  <th>Size</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="cm-tbody">
+                <tr><td colspan="6" style="color:#888;text-align:center;">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- End of Content Management Tab -->
+
+    <!-- Beginning of Connection Log Tab -->
+    <input type="radio" id="tabconnlog" name="mytabs">
+    <label class="tagSelector" for="tabconnlog" id="tabconnloglabel" onclick="window.connLogApi.refresh()"><b>Connections</b></label>
+    <div class="tab">
+      <h2 class="mainTitle">Connection Log</h2>
+      <div class="stats-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3>Total Logged</h3>
+            <span id="cl-total" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>WebRTC</h3>
+            <span id="cl-webrtc" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>WebSocket</h3>
+            <span id="cl-ws" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <h3>Streams</h3>
+            <span id="cl-streams" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h3>Recent Connections</h3>
+          <div style="margin-bottom:0.8em;">
+            <select id="cl-filter" class="settings-input" style="width:auto;" onchange="window.connLogApi.filter(this.value)">
+              <option value="all">All Types</option>
+              <option value="webrtc">WebRTC</option>
+              <option value="websocket">WebSocket</option>
+              <option value="stream">Streams</option>
+            </select>
+            <button class="settings-btn" onclick="window.connLogApi.refresh()" style="margin-left:0.5em;">Refresh</button>
+          </div>
+          <div class="security-event-log" style="max-height:600px;">
+            <table class="security-table" id="cl-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Type</th>
+                  <th>Action</th>
+                  <th>Peer</th>
+                  <th>Details</th>
+                  <th>Bytes</th>
+                </tr>
+              </thead>
+              <tbody id="cl-tbody">
+                <tr><td colspan="6" style="color:#888;text-align:center;">No connections logged yet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- End of Connection Log Tab -->
 
     <!-- Beginning of Statistics Tab -->
     <input type="radio" id="tabstats" name="mytabs">
@@ -636,6 +845,26 @@
               <option value="stun">STUN Only</option>
               <option value="turn">TURN Only</option>
             </select>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h3>Bandwidth</h3>
+          <div class="settings-field">
+            <label for="setting-per-peer-limit">Per-peer upload limit (MB/s, 0 = unlimited)</label>
+            <input type="number" id="setting-per-peer-limit" class="settings-input" min="0" max="1000" step="0.5" value="5">
+          </div>
+          <div class="settings-field">
+            <label for="setting-total-limit">Total upload limit (MB/s, 0 = unlimited)</label>
+            <input type="number" id="setting-total-limit" class="settings-input" min="0" max="10000" step="1" value="50">
+          </div>
+          <div class="settings-field">
+            <label for="setting-max-peers">Maximum concurrent peers</label>
+            <input type="number" id="setting-max-peers" class="settings-input" min="1" max="100" value="10">
+          </div>
+          <div class="settings-field">
+            <label for="setting-queue-size">Connection queue size</label>
+            <input type="number" id="setting-queue-size" class="settings-input" min="0" max="50" value="5">
           </div>
         </div>
 
@@ -758,6 +987,27 @@
         <div class="settings-actions">
           <button class="settings-btn" onclick="window.settingsApi.saveSettings()">Save Settings</button>
           <button class="settings-btn settings-btn-secondary" onclick="window.settingsApi.resetSettings()">Reset to Defaults</button>
+        </div>
+
+        <h3 class="sec-subtitle" style="margin-top:24px;">System Info</h3>
+        <div class="stat-cards">
+          <div class="stat-card"><div class="stat-label">Node Roles</div><div class="stat-value" id="si-roles">-</div></div>
+          <div class="stat-card"><div class="stat-label">Bandwidth Limit</div><div class="stat-value" id="si-bandwidth">-</div></div>
+          <div class="stat-card"><div class="stat-label">HTTP Port</div><div class="stat-value" id="si-port">-</div></div>
+          <div class="stat-card"><div class="stat-label">ICE Mode</div><div class="stat-value" id="si-ice">-</div></div>
+          <div class="stat-card"><div class="stat-label">Scan Interval</div><div class="stat-value" id="si-scan-interval">-</div></div>
+          <div class="stat-card"><div class="stat-label">Update Check</div><div class="stat-value" id="si-update-interval">-</div></div>
+        </div>
+
+        <h3 class="sec-subtitle" style="margin-top:24px;">Updates</h3>
+        <div class="stat-cards">
+          <div class="stat-card"><div class="stat-label">Current Version</div><div class="stat-value" id="upd-current">-</div></div>
+          <div class="stat-card"><div class="stat-label">Latest Version</div><div class="stat-value" id="upd-latest">-</div></div>
+          <div class="stat-card"><div class="stat-label">Status</div><div class="stat-value" id="upd-badge">-</div></div>
+          <div class="stat-card"><div class="stat-label">Checking</div><div class="stat-value" id="upd-checking">-</div></div>
+        </div>
+        <div style="margin-top:12px;">
+          <button class="settings-btn" id="upd-check-btn" onclick="window.updaterApi.checkNow()">Check Now</button>
         </div>
       </div>
     </div>
