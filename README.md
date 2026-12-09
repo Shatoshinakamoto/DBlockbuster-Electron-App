@@ -240,7 +240,6 @@ const blob = await session.fetch(item.key);
 
 - **Cloudflared Node Module** — Based on [JacobLinCool/node-cloudflared](https://github.com/JacobLinCool/node-cloudflared), modified for Electron compatibility.
 - **Vampeyer** — Helped build the StreamPal UI that this app's frontend is based on. [GitHub](https://github.com/vampeyer/)
-- **NullPixels** — [GitHub](https://github.com/nullpixels)
 - **TMDB** — Movie and TV metadata from [The Movie Database](https://www.themoviedb.org/).
 - **Electron Builder** — [electron-userland/electron-builder](https://github.com/electron-userland/electron-builder)
 
