@@ -484,6 +484,19 @@ function initializeMainGUI() {
       refreshTray();
     });
 
+    ipcMain.handle('moderation:state', () => services.moderation.getState());
+    ipcMain.handle('moderation:banPeer', (_e, peerId, reason, ttlMs) => services.moderation.banPeer(peerId, reason, ttlMs));
+    ipcMain.handle('moderation:unbanPeer', (_e, peerId, reason) => services.moderation.unbanPeer(peerId, reason));
+    ipcMain.handle('moderation:blockContent', (_e, contentKey, reason) => services.moderation.blockContent(contentKey, reason));
+    ipcMain.handle('moderation:unblockContent', (_e, contentKey, reason) => services.moderation.unblockContent(contentKey, reason));
+    ipcMain.handle('moderation:flagNode', (_e, url, reason) => services.moderation.flagNode(url, reason));
+    ipcMain.handle('moderation:unflagNode', (_e, url, reason) => services.moderation.unflagNode(url, reason));
+    ipcMain.handle('moderation:addModerator', (_e, publicKey, meta) => services.moderation.addTrustedModerator(publicKey, meta));
+    ipcMain.handle('moderation:removeModerator', (_e, fingerprint) => services.moderation.removeTrustedModerator(fingerprint));
+    ipcMain.handle('moderation:dismissReport', (_e, reportId) => services.moderation.dismissReport(reportId));
+    ipcMain.handle('moderation:export', () => services.moderation.exportPolicy());
+    ipcMain.handle('moderation:import', (_e, policy, opts) => services.moderation.importPolicy(policy, opts));
+
     ipcMain.on('update:providerCount', (_event, count) => {
       providerCount = count;
       updateTrayTooltip();

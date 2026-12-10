@@ -583,6 +583,26 @@
             </table>
           </div>
         </div>
+
+        <div class="stats-section">
+          <h3>Decentralized Moderation &amp; Administration</h3>
+          <p style="color:#aaa;font-size:0.9rem;">All moderation actions are cryptographically signed by your node and synced peer-to-peer without any central gateway.</p>
+          <div style="margin-bottom:0.75em;font-size:0.9rem;">
+            <strong>Node Admin Fingerprint:</strong> <code id="mod-node-fp">—</code>
+            <button class="settings-btn" style="margin-left:1em;padding:0.3em 0.8em;font-size:0.8rem;" onclick="window.moderationApi && window.moderationApi.getState().then(s => { const el = document.getElementById('mod-node-fp'); if (el) el.textContent = s.fingerprint || '—'; const b = document.getElementById('mod-summary'); if (b) b.textContent = 'Banned peers: ' + s.bannedPeers.length + ' · Blocked content: ' + s.blockedContent.length + ' · Flagged nodes: ' + s.blockedNodes.length + ' · Open reports: ' + s.reports.length + ' · Trusted moderators: ' + s.moderators.length; })">Refresh Moderation</button>
+          </div>
+          <div id="mod-summary" style="color:#ccc;font-size:0.85rem;margin-bottom:0.75em;">Click Refresh Moderation to load decentralized policy state.</div>
+          <div style="display:flex;gap:0.5em;flex-wrap:wrap;margin-bottom:0.5em;">
+            <input type="text" id="mod-ban-peer-id" class="settings-input" placeholder="Peer ID to ban" style="flex:1;min-width:180px;">
+            <input type="text" id="mod-ban-reason" class="settings-input" placeholder="Reason" style="flex:1;min-width:140px;">
+            <button class="settings-btn" onclick="const id=document.getElementById('mod-ban-peer-id').value.trim(); const r=document.getElementById('mod-ban-reason').value.trim(); if(id && window.moderationApi) window.moderationApi.banPeer(id, r || 'Banned by admin').then(() => alert('Peer banned (signed & gossiped)'));">Ban Peer</button>
+          </div>
+          <div style="display:flex;gap:0.5em;flex-wrap:wrap;">
+            <input type="text" id="mod-block-content-key" class="settings-input" placeholder="Content key (e.g. movie:603)" style="flex:1;min-width:180px;">
+            <input type="text" id="mod-block-reason" class="settings-input" placeholder="Reason" style="flex:1;min-width:140px;">
+            <button class="settings-btn" onclick="const k=document.getElementById('mod-block-content-key').value.trim(); const r=document.getElementById('mod-block-reason').value.trim(); if(k && window.moderationApi) window.moderationApi.blockContent(k, r || 'Blocked by admin').then(() => alert('Content blocked (signed & gossiped)'));">Block Content</button>
+          </div>
+        </div>
       </div>
     </div>
     <!-- End of Security Tab -->
@@ -818,8 +838,8 @@
         <div class="settings-group">
           <h3>Connection</h3>
           <div class="settings-field">
-            <label for="setting-gateway">Gateway URL</label>
-            <input type="text" id="setting-gateway" class="settings-input" placeholder="wss://gateway.dblockbuster.com">
+            <label for="setting-gateway">Optional Legacy Gateway URL (blank = pure P2P)</label>
+            <input type="text" id="setting-gateway" class="settings-input" placeholder="Optional wss://volunteer-gateway.example (not required)">
           </div>
           <div class="settings-field">
             <label for="setting-provider-name">Provider Username</label>

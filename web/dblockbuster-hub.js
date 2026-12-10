@@ -136,6 +136,8 @@
       this.transfers = new Map();
       this.listWaiters = [];
       this.nodeWaiters = [];
+      this.modWaiters = [];
+      this.reportWaiters = [];
       this.nextId = 0;
       this.chunk = null;
       channel.binaryType = 'arraybuffer';
@@ -160,6 +162,20 @@
         this.nodeWaiters.push(resolve);
         this.channel.send(JSON.stringify({ type: 'nodes' }));
       }), timeout, 'node list');
+    }
+
+    moderation(since = 0, timeout = 5000) {
+      return withTimeout(new Promise(resolve => {
+        this.modWaiters.push(resolve);
+        this.channel.send(JSON.stringify({ type: 'mod-sync', since }));
+      }), timeout, 'moderation records');
+    }
+
+    report(reportObj, timeout = 5000) {
+      return withTimeout(new Promise(resolve => {
+        this.reportWaiters.push(resolve);
+        this.channel.send(JSON.stringify({ type: 'report', report: reportObj }));
+      }), timeout, 'report delivery');
     }
 
     fetch(contentKey, onProgress) {
@@ -205,6 +221,16 @@
       if (msg.type === 'nodes') {
         const waiter = this.nodeWaiters.shift();
         if (waiter && Array.isArray(msg.nodes)) waiter(msg.nodes);
+        return;
+      }
+      if (msg.type === 'mod-records') {
+        const waiter = this.modWaiters.shift();
+        if (waiter && Array.isArray(msg.records)) waiter(msg.records);
+        return;
+      }
+      if (msg.type === 'report-ack') {
+        const waiter = this.reportWaiters.shift();
+        if (waiter) waiter({ ok: !!msg.ok, id: msg.id || null });
         return;
       }
       if (msg.type === 'list') {
@@ -256,6 +282,27 @@
       // The libp2p route is used when dblockbuster-libp2p.js is loaded too.
       this.useLibp2p = options.libp2p !== false;
       this.libp2p = null;
+      this.blockedNodes = options.blockedNodes || null;
+      this.onNodesChanged = typeof options.onNodesChanged === 'function' ? options.onNodesChanged : null;
+    }
+
+    _isNodeBlocked(url) {
+      if (!url || !this.blockedNodes) return false;
+      if (typeof this.blockedNodes === 'function') return !!this.blockedNodes(url);
+      if (this.blockedNodes instanceof Set) return this.blockedNodes.has(url);
+      if (Array.isArray(this.blockedNodes)) return this.blockedNodes.includes(url);
+      return false;
+    }
+
+    _recordNode(node) {
+      if (!node || !node.kind || !node.url || this._isNodeBlocked(node.url)) return false;
+      const key = `${node.kind} ${node.url}`;
+      const isNew = !this.nodes.has(key);
+      this.nodes.set(key, node);
+      if (isNew && this.onNodesChanged) {
+        try { this.onNodesChanged([...this.nodes.values()]); } catch (_) {}
+      }
+      return isNew;
     }
 
     _connectTrackers() {
@@ -318,7 +365,7 @@
       if (known && known.channel.readyState === 'open') result.session.close();
       else this.peers.set(peerId, result.session);
       try {
-        for (const node of await this.peers.get(peerId).nodes()) this.nodes.set(`${node.kind} ${node.url}`, node);
+        for (const node of await this.peers.get(peerId).nodes()) this._recordNode(node);
       } catch (_) { /* a peer that lists no nodes is still a provider */ }
       return { peerId, meta: {}, gateway: null };
     }
@@ -376,7 +423,7 @@
       return met;
     }
 
-    /** Connects to the seeds, then to every further gateway they list. */
+    /** Connects to trackers, libp2p, and any optional volunteer seed gateways. */
     async connect() {
       if (this.useLibp2p && root.DBlockbusterLibp2p && !this.libp2p) {
         // Starts in the background so it does not delay the trackers.
@@ -385,9 +432,9 @@
       }
       await this._connectTrackers();
       const tried = new Set();
-      let frontier = [...this.seeds];
+      let frontier = [...this.seeds].filter(u => u && !this._isNodeBlocked(u));
       while (frontier.length && tried.size < MAX_GATEWAYS) {
-        const batch = [...new Set(frontier)].filter(u => !tried.has(u)).slice(0, MAX_GATEWAYS - tried.size);
+        const batch = [...new Set(frontier)].filter(u => !tried.has(u) && !this._isNodeBlocked(u)).slice(0, MAX_GATEWAYS - tried.size);
         frontier = [];
         await Promise.all(batch.map(async url => {
           tried.add(url);
@@ -397,25 +444,27 @@
             this.gateways.set(url, gateway);
             const reply = await gateway.request('list-nodes', 'nodes', this.timeout);
             for (const node of reply.nodes) {
-              this.nodes.set(`${node.kind} ${node.url}`, node);
-              if (node.kind === 'gateway') frontier.push(node.url);
+              this._recordNode(node);
+              if (node.kind === 'gateway' && !this._isNodeBlocked(node.url)) frontier.push(node.url);
             }
           } catch (_) {
             gateway.close();
           }
         }));
       }
-      if (!this.gateways.size && !this.trackers.length && !this.libp2p) throw new Error('No tracker or gateway could be reached');
+      if (!this.gateways.size && !this.trackers.length && !this.libp2p) throw new Error('No tracker, libp2p route, or volunteer gateway could be reached');
       return { gateways: [...this.gateways.keys()], nodes: [...this.nodes.values()] };
     }
 
     /** Public STUN plus every STUN and TURN server found on the network. */
     iceServers() {
       if (this.extraIceServers) return this.extraIceServers;
-      const found = [...this.nodes.values()].filter(n => n.kind !== 'gateway').slice(0, 6);
+      const found = [...this.nodes.values()]
+        .filter(n => n.kind !== 'gateway' && !this._isNodeBlocked(n.url))
+        .slice(0, 6);
       return [
-        { urls: this.publicIce.stun },
-        ...this.publicIce.turn,
+        { urls: this.publicIce.stun.filter(u => !this._isNodeBlocked(u)) },
+        ...this.publicIce.turn.filter(t => !this._isNodeBlocked(t.urls || t.url)),
         ...found.map(n => n.kind === 'turn' ? { urls: n.url, username: n.username, credential: n.credential } : { urls: n.url })
       ];
     }
@@ -511,6 +560,50 @@
       };
     }
 
+    /** Discovers nodes of a given role from all connected gateways via REST API. */
+    async discoverNodes(role, limit = 10) {
+      const results = [];
+      for (const [url] of this.gateways) {
+        const httpBase = url.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:');
+        try {
+          const r = await withTimeout(
+            fetch(`${httpBase}/api/v1/nodes/discover?role=${encodeURIComponent(role)}&limit=${limit}`, { mode: 'cors' }),
+            5000, `discover ${role} nodes`
+          );
+          if (r.ok) {
+            const data = await r.json();
+            const nodes = Array.isArray(data) ? data : (data.nodes || []);
+            nodes.forEach(n => { if (!results.some(x => x.nodeId === n.nodeId)) results.push(n); });
+          }
+        } catch (_) {}
+      }
+      return results;
+    }
+
+    /** Finds providers that have a specific content key via gateway REST API. */
+    async findProvidersForContent(contentKey) {
+      const providers = [];
+      for (const [url] of this.gateways) {
+        const httpBase = url.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:');
+        try {
+          const r = await withTimeout(
+            fetch(`${httpBase}/api/v1/content/search?q=${encodeURIComponent(contentKey)}`, { mode: 'cors' }),
+            5000, 'content search'
+          );
+          if (r.ok) {
+            const data = await r.json();
+            const items = Array.isArray(data) ? data : (data.results || data.content || []);
+            items.forEach(item => {
+              if (item.provider && !providers.some(p => p.peerId === item.provider.peerId)) {
+                providers.push({ peerId: item.provider.peerId, meta: item.provider.meta || {}, gateway: url, item });
+              }
+            });
+          }
+        } catch (_) {}
+      }
+      return providers;
+    }
+
     /** Asks every provider what it has; returns the ones offering the title. */
     async find(contentKey) {
       const matches = await Promise.all((await this.providers(contentKey)).map(async provider => {
@@ -528,6 +621,94 @@
         }
       }));
       return matches.flat();
+    }
+
+    /** Broadcasts a user/peer report over open WebRTC peer channels and connected volunteer gateways. */
+    async sendReport(reportObj) {
+      const via = [];
+      let delivered = 0;
+      const tasks = [];
+
+      for (const [peerId, session] of this.peers) {
+        if (!session || !session.channel || session.channel.readyState !== 'open') continue;
+        tasks.push(
+          session.report(reportObj, 4000)
+            .then(ack => { if (ack && ack.ok) { delivered++; via.push(`webrtc:${peerId}`); } })
+            .catch(() => {})
+        );
+      }
+
+      for (const [url, gateway] of this.gateways) {
+        if (!gateway.ws || gateway.ws.readyState !== WebSocket.OPEN) continue;
+        tasks.push(
+          withTimeout(new Promise(resolve => {
+            if (!gateway.waiting.has('report-ack')) gateway.waiting.set('report-ack', []);
+            gateway.waiting.get('report-ack').push(resolve);
+            gateway.ws.send(JSON.stringify({ type: 'report', report: reportObj }));
+          }), 4000, `report on ${url}`)
+            .then(ack => { if (ack && ack.ok) { delivered++; via.push(`gateway:${url}`); } })
+            .catch(() => {})
+        );
+      }
+
+      await Promise.allSettled(tasks);
+      return { delivered, via };
+    }
+
+    /** Pulls signed decentralized moderation records from open WebRTC peers and volunteer gateways. */
+    async syncModeration(since = 0) {
+      const byId = new Map();
+      const tasks = [];
+
+      for (const session of this.peers.values()) {
+        if (!session || !session.channel || session.channel.readyState !== 'open') continue;
+        tasks.push(
+          session.moderation(since, 4000)
+            .then(records => {
+              if (Array.isArray(records)) records.forEach(r => { if (r && r.id) byId.set(r.id, r); });
+            })
+            .catch(() => {})
+        );
+      }
+
+      for (const [url, gateway] of this.gateways) {
+        if (!gateway.ws || gateway.ws.readyState !== WebSocket.OPEN) continue;
+        tasks.push(
+          withTimeout(new Promise(resolve => {
+            if (!gateway.waiting.has('mod-records')) gateway.waiting.set('mod-records', []);
+            gateway.waiting.get('mod-records').push(resolve);
+            gateway.ws.send(JSON.stringify({ type: 'list-mod', since }));
+          }), 4000, `list-mod on ${url}`)
+            .then(msg => {
+              if (msg && Array.isArray(msg.records)) msg.records.forEach(r => { if (r && r.id) byId.set(r.id, r); });
+            })
+            .catch(() => {})
+        );
+      }
+
+      await Promise.allSettled(tasks);
+      return [...byId.values()];
+    }
+
+    /** Live decentralized network statistics without requiring any central gateway server. */
+    getNetworkStats() {
+      const nodes = [...this.nodes.values()];
+      const stunNodes = nodes.filter(n => n.kind === 'stun').length;
+      const turnNodes = nodes.filter(n => n.kind === 'turn').length;
+      const gatewayNodes = nodes.filter(n => n.kind === 'gateway').length;
+      const openPeers = [...this.peers.values()].filter(s => s && s.channel && s.channel.readyState === 'open').length;
+      return {
+        connected: this.trackers.length > 0 || this.gateways.size > 0 || !!this.libp2p,
+        trackers: this.trackers.length,
+        gateways: this.gateways.size,
+        libp2p: !!this.libp2p,
+        peers: openPeers,
+        nodes: nodes.length,
+        stunNodes,
+        turnNodes,
+        gatewayNodes,
+        discoveredNodes: nodes
+      };
     }
 
     close() {
