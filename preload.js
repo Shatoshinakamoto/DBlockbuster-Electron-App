@@ -977,19 +977,36 @@ function resetSettings() {
     debug: false,
     providerUsername: 'Provider',
     websocket: false,
-    websocket_gateway: 'wss://gateway.dblockbuster.com',
+    websocket_gateway: '',
+    public_discovery: true,
+    libp2p: true,
     maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops: 20,
     relay_mode: 'auto',
     ice_mode: 'auto',
     offline_mode: false,
     api_base_url: '',
-    api_enabled: true
+    api_enabled: false
   };
   Object.assign(configJSON, updateConfig(config => Object.assign(config, defaults)));
   ipcRenderer.invoke('settings:apply');
   loadSettingsUI();
   trackNotification('Settings Reset', 'All settings restored to defaults');
 }
+
+contextBridge.exposeInMainWorld('moderationApi', {
+  getState: () => ipcRenderer.invoke('moderation:state'),
+  banPeer: (peerId, reason, ttlMs) => ipcRenderer.invoke('moderation:banPeer', peerId, reason, ttlMs),
+  unbanPeer: (peerId, reason) => ipcRenderer.invoke('moderation:unbanPeer', peerId, reason),
+  blockContent: (contentKey, reason) => ipcRenderer.invoke('moderation:blockContent', contentKey, reason),
+  unblockContent: (contentKey, reason) => ipcRenderer.invoke('moderation:unblockContent', contentKey, reason),
+  flagNode: (url, reason) => ipcRenderer.invoke('moderation:flagNode', url, reason),
+  unflagNode: (url, reason) => ipcRenderer.invoke('moderation:unflagNode', url, reason),
+  addModerator: (publicKey, meta) => ipcRenderer.invoke('moderation:addModerator', publicKey, meta),
+  removeModerator: (fingerprint) => ipcRenderer.invoke('moderation:removeModerator', fingerprint),
+  dismissReport: (reportId) => ipcRenderer.invoke('moderation:dismissReport', reportId),
+  exportPolicy: () => ipcRenderer.invoke('moderation:export'),
+  importPolicy: (policy, opts) => ipcRenderer.invoke('moderation:import', policy, opts)
+});
 
 function applyTheme(theme) {
   document.body.className = document.body.className.replace(/theme-\w+/g, '').trim();

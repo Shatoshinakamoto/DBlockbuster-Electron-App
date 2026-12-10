@@ -28,6 +28,7 @@ const { AutoUpdater } = require(path.join(baseDir, 'lib/auto-updater.js'));
 const { ContentAnnouncer } = require(path.join(baseDir, 'lib/content-announcer.js'));
 
 const { PeerAuthManager } = require(path.join(baseDir, 'lib/peer-auth.js'));
+const { DecentralizedModeration } = require(path.join(baseDir, 'lib/decentralized-moderation.js'));
 
 let security;
 try { security = require('@dblockbuster/security'); } catch (_) {}
@@ -37,6 +38,12 @@ var peerAuth = new PeerAuthManager({
   dataDir: path.join(userDir, '.dblockbuster'),
   auditLog: auditLog,
   security: security
+}).init();
+
+const moderation = new DecentralizedModeration({
+  dataDir: path.join(userDir, '.dblockbuster'),
+  peerAuth: peerAuth,
+  auditLog: auditLog
 }).init();
 
 const app = express();
@@ -154,7 +161,11 @@ var contentServer = null;
 var nodeRoles = null;
 var signalingClient = null;
 const stateListeners = [];
-const nodeDirectory = new NodeDirectory();
+const nodeDirectory = new NodeDirectory({
+  storagePath: path.join(userDir, '.dblockbuster', 'known-nodes.json'),
+  isBlocked: url => moderation.isNodeBlocked(url)
+});
+moderation.on('changed', () => nodeDirectory.setBlocker(url => moderation.isNodeBlocked(url)));
 var publicNetwork = null;
 let portMapper = null;
 var detectedAddress = '';
@@ -201,7 +212,7 @@ function startStopP2P() {
 async function startP2PService (){
     const test = new Notification();
     test.title = "P2P Initializing";
-    test.body = "Peer-to-peer communications starting up. Setting up relay connection and HTTP server to provide your movies and TV shows via the DBlockbuster gateway.";
+    test.body = "Peer-to-peer communications starting up over decentralized discovery (WebRTC, STUN/TURN, trackers, libp2p, and volunteer gateways).";
     test.show();
     p2pRunning = true;
     configjson = setup();
@@ -222,8 +233,10 @@ async function startP2PService (){
       turn_servers: configjson.turn_servers,
       ice_mode: configjson.ice_mode || 'auto',
       ice_check_interval: configjson.ice_check_interval,
-      udp_port: mediaUdpPort(configjson)
+      udp_port: mediaUdpPort(configjson),
+      moderation: moderation
     });
+    webrtcRelay.nodeSource = () => nodeDirectory.list();
     webrtcRelay.on('error', (err) => console.log('WebRTC error:', err.message));
     webrtcRelay.on('connection-closed', ({ peerId }) => {
       console.log('WebRTC peer disconnected:', peerId);
@@ -416,6 +429,7 @@ function syncPublicNetwork() {
   if (!publicNetwork) {
     publicNetwork = new PublicNetwork({
       directory: nodeDirectory,
+      moderation: moderation,
       trackers: config.trackers,
       namespace: config.discovery_namespace,
       libp2p: config.libp2p !== false,
@@ -431,6 +445,9 @@ function syncPublicNetwork() {
       publicNetwork.libp2p.on('answered', () => console.log('Peer connected through libp2p'));
       publicNetwork.libp2p.on('peer-error', ({ error }) => console.log('libp2p:', error));
     }
+    publicNetwork.on('ice-servers-updated', servers => {
+      if (webrtcRelay) webrtcRelay.setExtraIceServers(servers);
+    });
     publicNetwork.on('node-found', ({ kind, url }) => {
       console.log('Found network node:', kind, url);
       if (kind === 'gateway') {
@@ -438,6 +455,7 @@ function syncPublicNetwork() {
         if (nodeRoles) nodeRoles.addSeedGateways(publicNetwork.gateways());
       }
     });
+    if (webrtcRelay) webrtcRelay.setExtraIceServers(publicNetwork.iceServers());
     publicNetwork.start();
   }
   publicNetwork.update({ content: media ? contentServer : null, volunteer });
@@ -452,6 +470,7 @@ async function createNodeRoles(config) {
     publicAddress: network.public_address || detectedAddress,
     bindHost: network.bind_host,
     directory: nodeDirectory,
+    moderation: moderation,
     seedGateways: [...(network.seed_gateways || []), ...(config.signaling_gateways || [])].filter(Boolean)
   });
   roles.on('role-error', ({ role, error }) => {
@@ -1174,11 +1193,16 @@ async function signChallengeResponse(challenge) {
     //throw error; // Rethrow the error to handle it at the higher level
   }
 }
-//Websocket for gateway
+// Optional legacy WebSocket gateway (not required for decentralized P2P operation)
 async function startGateway(){
+  const gatewayUrl = (configjson.websocket_gateway || '').trim();
+  if (!gatewayUrl) {
+    console.log('No legacy websocket_gateway configured; running in pure decentralized P2P mode.');
+    return;
+  }
   const test = new Notification();
-  test.title = "Gateway websocket started!";
-  test.body = "By connecting to the gateway server through websocket and it will query your providable endpoint which displays all of your movies and tv shows without file paths! and generate a db from all of our peers on the gateway side :)";
+  test.title = "Optional Gateway WebSocket";
+  test.body = "Connecting to configured optional gateway. Decentralized discovery (WebRTC, STUN/TURN, trackers, libp2p) remains active regardless.";
   test.show();
   let mac;
   try {
@@ -1186,14 +1210,11 @@ async function startGateway(){
     mac = macAddress;
     console.log('MAC Address:', macAddress);
   } catch (error) {
-    //No mac address then not allowed to provide as this is required to generate there UUID!
-    //process.exit(0);
     console.error('Error:', error.message);
     return;
   }
 
   try {
-    const gatewayUrl = configjson.websocket_gateway || 'wss://gateway.dblockbuster.com';
     const wsGateway = new WebSocket(gatewayUrl);
     eventsWebsocket = wsGateway;
     wsGateway.on('open', () => {
@@ -1250,20 +1271,20 @@ async function startGateway(){
     });
 
     // Without a handler an unreachable gateway is an uncaught exception; 'close' still fires and retries.
-    wsGateway.on('error', (err) => console.log('Gateway connection error:', err.message));
+    wsGateway.on('error', (err) => console.log('Optional gateway connection error (P2P continues):', err.message));
 
     wsGateway.on('close', (event) =>{
-      console.log('WebSocket Gateway connection closed');
+      console.log('Optional WebSocket Gateway connection closed (decentralized P2P continues)');
       logConnection({ type: 'websocket', action: 'disconnected', peer: 'gateway' });
       stopHeartbeat();
       if (!p2pRunning) return; // stopped by the user
       if (retries < 10){
         retries = retries + 1;
         var delay = Math.min(1000 * Math.pow(2, retries), 60000);
-        console.log('Reconnecting to gateway in ' + delay + 'ms (attempt ' + retries + '/10)');
+        console.log('Reconnecting to optional gateway in ' + delay + 'ms (attempt ' + retries + '/10)');
         setTimeout(function() { if (p2pRunning) startGateway(); }, delay);
       }else{
-        console.log('Max retries reached on gateway attempts!');
+        console.log('Max retries reached on optional gateway; continuing in pure P2P mode.');
         return;
       }
     });
@@ -1274,5 +1295,5 @@ async function startGateway(){
 
 module.exports = {
   startStopP2P, s, startP2PService, startNetworkProvider, setRole, setAllRoles, setWebRTC, applySettings,
-  getServiceStatus, onStateChange
+  getServiceStatus, onStateChange, moderation
 }

@@ -2,7 +2,9 @@
   "debug": false,
   "providerUsername": "Provider",
   "websocket": false,
-  "websocket_gateway": "wss://gateway.dblockbuster.com",
+  "websocket_gateway": "",
+  "public_discovery": true,
+  "libp2p": true,
   "tmdbApiToken": "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJkYTljY2JkNDViNmY1MTJjN2E0YWZmMzA5MjIxZDgyOCIsInN1YiI6IjYzZDBhM2M3NjZhZTRkMDA5ZTlkZjY4MSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.N5j1M7YnwmMTjIWMdYQbdh5suW2hCDucbqlDgMku_UA",
   "maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops": 20,
   "relay_mode": "auto",
@@ -12,7 +14,7 @@
   "ice_check_interval": 300000,
   "offline_mode": false,
   "api_base_url": "",
-  "api_enabled": true,
+  "api_enabled": false,
   "bandwidth": {
     "perPeerLimit": 5242880,
     "totalLimit": 52428800
