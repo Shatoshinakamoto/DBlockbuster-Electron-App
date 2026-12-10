@@ -25,13 +25,25 @@
       "stun:stun3.l.google.com:19302",
       "stun:stun4.l.google.com:19302",
       "stun:stun.cloudflare.com:3478",
+      "stun:global.stun.twilio.com:3478",
+      "stun:stun.stunprotocol.org:3478",
       "stun:stun.voip.blackberry.com:3478",
       "stun:stun.nextcloud.com:443"
-],
+    ],
     turn: []
   };
   const MAX_GATEWAYS = 20;
-  const TRACKERS = ['wss://tracker.openwebtorrent.com', 'wss://tracker.webtorrent.dev'];
+  const TRACKERS = [
+    'wss://tracker.openwebtorrent.com',
+    'wss://tracker.webtorrent.dev',
+    'wss://tracker.btorrent.xyz',
+    'wss://tracker.files.fm:7073/announce'
+  ];
+  const MQTT_BROKERS = [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt',
+    'wss://test.mosquitto.org:8081/mqtt'
+  ];
   const PIECE = 512 * 1024;
   const TYPES = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mkv: 'video/x-matroska' };
   const players = new Map(); // stream id -> reads a part of the file for the service worker
@@ -125,6 +137,166 @@
 
     close() {
       if (this.ws) this.ws.close();
+    }
+  }
+
+  /** Lightweight browser MQTT v3.1.1 over WebSocket mesh for zero-port-forwarding discovery & Trickle-ICE. */
+  function mqttVarLen(len) {
+    const out = [];
+    do {
+      let d = len % 128;
+      len = Math.floor(len / 128);
+      if (len > 0) d |= 0x80;
+      out.push(d);
+    } while (len > 0);
+    return out;
+  }
+  function mqttUtf8(str) {
+    const b = new TextEncoder().encode(str);
+    return [(b.length >> 8) & 0xff, b.length & 0xff, ...b];
+  }
+  function mqttConcat(...parts) {
+    const flat = parts.flat();
+    return new Uint8Array(flat);
+  }
+
+  class MqttBrowserMesh {
+    constructor(urls, peerId, namespace, onNodes) {
+      this.urls = urls || [];
+      this.peerId = peerId;
+      this.namespace = namespace;
+      this.onNodes = onNodes;
+      this.conns = [];
+      this.signalHandlers = new Map();
+      this.hereListeners = new Set();
+      this.seen = new Set();
+      this.nsPrefix = null;
+      this.pktId = 1;
+    }
+
+    async _hash(prefix, val) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${prefix}:${val}`));
+      return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+    }
+
+    async connect(timeout) {
+      this.nsPrefix = `dbb/${(await this._hash('ns', this.namespace)).slice(0, 12)}`;
+      const inbox = `${this.nsPrefix}/inbox/${this.peerId}`;
+      await Promise.all(this.urls.map(url => withTimeout(new Promise((resolve, reject) => {
+        let ws;
+        try { ws = new WebSocket(url, 'mqtt'); } catch (e) { return reject(e); }
+        ws.binaryType = 'arraybuffer';
+        const state = { ws, ready: false, timer: null };
+        ws.onerror = () => reject(new Error(url));
+        ws.onopen = () => {
+          const cid = `dbbv-${this.peerId.slice(0, 10)}-${newId().slice(0, 6)}`;
+          const body = [...mqttUtf8('MQTT'), 0x04, 0x02, 0x00, 45, ...mqttUtf8(cid)];
+          ws.send(mqttConcat([0x10], mqttVarLen(body.length), body));
+        };
+        ws.onmessage = ev => {
+          const bytes = new Uint8Array(ev.data);
+          let off = 0;
+          while (off + 2 <= bytes.length) {
+            const type = bytes[off] >> 4;
+            const flags = bytes[off] & 0x0f;
+            let mult = 1, rem = 0, idx = off + 1;
+            while (idx < bytes.length) {
+              const eb = bytes[idx++];
+              rem += (eb & 127) * mult;
+              if ((eb & 128) === 0) break;
+              mult *= 128;
+            }
+            if (idx + rem > bytes.length) break;
+            const body = bytes.subarray(idx, idx + rem);
+            off = idx + rem;
+            if (type === 2 && body[1] === 0 && !state.ready) {
+              state.ready = true;
+              this.conns.push(state);
+              const pid = ++this.pktId;
+              const subBody = [(pid >> 8) & 0xff, pid & 0xff, ...mqttUtf8(inbox), 0x00];
+              ws.send(mqttConcat([0x82], mqttVarLen(subBody.length), subBody));
+              state.timer = setInterval(() => {
+                if (ws.readyState === WebSocket.OPEN) ws.send(new Uint8Array([0xc0, 0x00]));
+              }, 30000);
+              resolve();
+            } else if (type === 3 && body.length >= 2) {
+              const tLen = (body[0] << 8) | body[1];
+              let pos = 2 + tLen + (((flags >> 1) & 0x03) > 0 ? 2 : 0);
+              if (pos <= body.length) {
+                try {
+                  const msg = JSON.parse(new TextDecoder().decode(body.subarray(pos)));
+                  this._onInbox(msg);
+                } catch (_) {}
+              }
+            }
+          }
+        };
+      }), Math.min(timeout, 5000), url).catch(() => {})));
+      return this.conns.length;
+    }
+
+    _onInbox(msg) {
+      if (!msg || typeof msg !== 'object' || !msg.from) return;
+      if (msg._mid) {
+        if (this.seen.has(msg._mid)) return;
+        if (this.seen.size > 1500) this.seen.clear();
+        this.seen.add(msg._mid);
+      }
+      if (Array.isArray(msg.nodes) && this.onNodes) {
+        for (const n of msg.nodes) this.onNodes(n);
+      }
+      if (msg.type === 'here') {
+        for (const fn of this.hereListeners) fn(msg);
+      } else if (msg.type === 'signal') {
+        const handler = this.signalHandlers.get(msg.from);
+        if (handler) handler(msg.payload || {});
+      }
+    }
+
+    publish(topic, obj) {
+      const payload = JSON.stringify({ ...obj, _mid: newId().slice(0, 16) });
+      const body = [...mqttUtf8(topic), ...new TextEncoder().encode(payload)];
+      const pkt = mqttConcat([0x30], mqttVarLen(body.length), body);
+      for (const c of this.conns) {
+        if (c.ready && c.ws.readyState === WebSocket.OPEN) c.ws.send(pkt);
+      }
+    }
+
+    async discover(logicalTopic, waitMs = 2200) {
+      if (!this.conns.length || !this.nsPrefix) return [];
+      const topicHash = await this._hash(this.namespace, logicalTopic);
+      const seekTopic = `${this.nsPrefix}/seek/${topicHash}`;
+      const found = new Map();
+      const listener = msg => {
+        if (!found.has(msg.from)) {
+          found.set(msg.from, { peerId: msg.from, meta: msg.meta || {}, gateway: null, mqtt: true });
+        }
+      };
+      this.hereListeners.add(listener);
+      this.publish(seekTopic, { type: 'seek', from: this.peerId });
+      await new Promise(r => setTimeout(r, waitMs));
+      this.hereListeners.delete(listener);
+      return [...found.values()];
+    }
+
+    signal(toPeerId, payload) {
+      if (!this.nsPrefix) return;
+      this.publish(`${this.nsPrefix}/inbox/${toPeerId}`, {
+        type: 'signal',
+        from: this.peerId,
+        payload
+      });
+    }
+
+    connectedCount() {
+      return this.conns.filter(c => c.ready && c.ws.readyState === WebSocket.OPEN).length;
+    }
+
+    close() {
+      for (const c of this.conns.splice(0)) {
+        clearInterval(c.timer);
+        try { c.ws.close(); } catch (_) {}
+      }
     }
   }
 
@@ -282,6 +454,9 @@
       // The libp2p route is used when dblockbuster-libp2p.js is loaded too.
       this.useLibp2p = options.libp2p !== false;
       this.libp2p = null;
+      this.mqttBrokerUrls = options.mqttBrokers || MQTT_BROKERS;
+      this.useMqtt = options.mqtt !== undefined ? !!options.mqtt : this.trackerUrls.length > 0;
+      this.mqtt = null;
       this.blockedNodes = options.blockedNodes || null;
       this.onNodesChanged = typeof options.onNodesChanged === 'function' ? options.onNodesChanged : null;
     }
@@ -423,14 +598,25 @@
       return met;
     }
 
-    /** Connects to trackers, libp2p, and any optional volunteer seed gateways. */
+    /** Connects to trackers, MQTT WebSocket mesh, libp2p, and any optional volunteer seed gateways. */
     async connect() {
       if (this.useLibp2p && root.DBlockbusterLibp2p && !this.libp2p) {
         // Starts in the background so it does not delay the trackers.
         this.libp2p = root.DBlockbusterLibp2p.create({ namespace: this.namespace });
         this.libp2p.catch(() => {});
       }
-      await this._connectTrackers();
+      const mqttPromise = (this.useMqtt && !this.mqtt)
+        ? (() => {
+          this.mqtt = new MqttBrowserMesh(
+            this.mqttBrokerUrls.filter(u => !this._isNodeBlocked(u)),
+            this.peerId,
+            this.namespace,
+            n => this._recordNode(n)
+          );
+          return this.mqtt.connect(this.timeout).catch(() => 0);
+        })()
+        : Promise.resolve(0);
+      await Promise.all([this._connectTrackers(), mqttPromise]);
       const tried = new Set();
       let frontier = [...this.seeds].filter(u => u && !this._isNodeBlocked(u));
       while (frontier.length && tried.size < MAX_GATEWAYS) {
@@ -452,8 +638,11 @@
           }
         }));
       }
-      if (!this.gateways.size && !this.trackers.length && !this.libp2p) throw new Error('No tracker, libp2p route, or volunteer gateway could be reached');
-      return { gateways: [...this.gateways.keys()], nodes: [...this.nodes.values()] };
+      const mqttCount = this.mqtt ? this.mqtt.connectedCount() : 0;
+      if (!this.gateways.size && !this.trackers.length && !mqttCount && !this.libp2p) {
+        throw new Error('No tracker, MQTT mesh, libp2p route, or volunteer gateway could be reached');
+      }
+      return { gateways: [...this.gateways.keys()], nodes: [...this.nodes.values()], mqttBrokers: mqttCount };
     }
 
     /** Public STUN plus every STUN and TURN server found on the network. */
@@ -469,12 +658,17 @@
       ];
     }
 
-    /** Providers met through trackers and on all connected gateways. */
+    /** Providers met through trackers, public MQTT mesh, libp2p, and connected volunteer gateways. */
     async providers(topic = 'providers') {
       const seen = new Map();
       const viaLibp2p = this._meetLibp2p(topic);
-      for (const p of await this._meet(topic)) seen.set(p.peerId, p);
-      // libp2p is slower, so it is only waited for when the trackers found nobody.
+      const viaMqtt = this.mqtt && this.mqtt.connectedCount() > 0 ? this.mqtt.discover(topic) : Promise.resolve([]);
+      const [trackerPeers, mqttPeers] = await Promise.all([this._meet(topic), viaMqtt]);
+      for (const p of trackerPeers) seen.set(p.peerId, p);
+      for (const p of mqttPeers) {
+        if (!seen.has(`rv-${p.peerId}`) && !seen.has(p.peerId)) seen.set(p.peerId, p);
+      }
+      // libp2p is slower, so it is only waited for when trackers + MQTT found nobody.
       if (!seen.size) for (const p of await viaLibp2p) seen.set(p.peerId, p);
       await Promise.all([...this.gateways.values()].map(async gateway => {
         try {
@@ -489,7 +683,7 @@
 
     /** Opens a WebRTC connection to one provider. */
     async open(provider) {
-      if (!provider.gateway) {
+      if (!provider.gateway && !provider.mqtt) {
         const held = this.peers.get(provider.peerId);
         if (!held || held.channel.readyState !== 'open') throw new Error('That provider is no longer connected');
         // The connection stays open until hub.close(), so closing a borrowed handle does nothing.
@@ -500,13 +694,14 @@
           close() {}
         };
       }
-      const gateway = this.gateways.get(provider.gateway);
+      const transport = provider.mqtt ? this.mqtt : this.gateways.get(provider.gateway);
+      if (!transport) throw new Error('Signaling transport unavailable');
       const pc = new RTCPeerConnection({ iceServers: this.iceServers(), iceTransportPolicy: this.relayOnly ? 'relay' : 'all' });
       const channel = pc.createDataChannel('dblockbuster');
       const pending = [];
-      const cleanup = () => gateway.signalHandlers.delete(provider.peerId);
+      const cleanup = () => transport.signalHandlers.delete(provider.peerId);
       const opened = new Promise((resolve, reject) => {
-        gateway.signalHandlers.set(provider.peerId, async payload => {
+        transport.signalHandlers.set(provider.peerId, async payload => {
           try {
             if (payload.type === 'answer') {
               await pc.setRemoteDescription({ type: 'answer', sdp: payload.sdp });
@@ -525,12 +720,12 @@
         channel.onopen = resolve;
       });
       pc.onicecandidate = e => {
-        if (e.candidate) gateway.signal(provider.peerId, { type: 'candidate', candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid });
+        if (e.candidate) transport.signal(provider.peerId, { type: 'candidate', candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid });
       };
       const session = new Session(pc, channel, cleanup);
       try {
         await pc.setLocalDescription(await pc.createOffer());
-        gateway.signal(provider.peerId, { type: 'offer', sdp: pc.localDescription.sdp });
+        transport.signal(provider.peerId, { type: 'offer', sdp: pc.localDescription.sdp });
         await withTimeout(opened, this.timeout * 2, 'connecting to the provider');
       } catch (err) {
         session.close();
@@ -697,9 +892,11 @@
       const turnNodes = nodes.filter(n => n.kind === 'turn').length;
       const gatewayNodes = nodes.filter(n => n.kind === 'gateway').length;
       const openPeers = [...this.peers.values()].filter(s => s && s.channel && s.channel.readyState === 'open').length;
+      const mqttBrokers = this.mqtt ? this.mqtt.connectedCount() : 0;
       return {
-        connected: this.trackers.length > 0 || this.gateways.size > 0 || !!this.libp2p,
+        connected: this.trackers.length > 0 || mqttBrokers > 0 || this.gateways.size > 0 || !!this.libp2p,
         trackers: this.trackers.length,
+        mqttBrokers,
         gateways: this.gateways.size,
         libp2p: !!this.libp2p,
         peers: openPeers,
@@ -714,6 +911,7 @@
     close() {
       if (this.libp2p) this.libp2p.then(route => route.stop()).catch(() => {});
       this.libp2p = null;
+      if (this.mqtt) { this.mqtt.close(); this.mqtt = null; }
       for (const session of this.peers.values()) session.close();
       this.peers.clear();
       for (const ws of this.trackers.splice(0)) ws.close();

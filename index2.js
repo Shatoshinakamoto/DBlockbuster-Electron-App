@@ -29,28 +29,50 @@ const { ContentAnnouncer } = require(path.join(baseDir, 'lib/content-announcer.j
 
 const { PeerAuthManager } = require(path.join(baseDir, 'lib/peer-auth.js'));
 const { DecentralizedModeration } = require(path.join(baseDir, 'lib/decentralized-moderation.js'));
+const { loadSecuritySuite } = require(path.join(baseDir, 'lib/security-loader.js'));
+const { SecurityAdvisor } = require(path.join(baseDir, 'lib/security-advisor.js'));
+const { EasyConnectAssistant } = require(path.join(baseDir, 'lib/easy-connect.js'));
+const helmet = require('helmet');
+const cors = require('cors');
 
-let security;
-try { security = require('@dblockbuster/security'); } catch (_) {}
-const auditLog = security ? new security.AuditLogger({ maxEntries: parseInt(process.env.AUDIT_MAX_ENTRIES, 10) || 5000 }) : null;
+const dataDir = path.join(userDir, '.dblockbuster');
+const securitySuite = loadSecuritySuite({ baseDir, dataDir });
+const security = securitySuite.security;
+const auditLog = securitySuite.auditLog;
+const threatDetector = securitySuite.threatDetector;
+const ipReputation = securitySuite.ipReputation;
+const signalingLimiter = securitySuite.signalingLimiter;
 
 var peerAuth = new PeerAuthManager({
-  dataDir: path.join(userDir, '.dblockbuster'),
+  dataDir: dataDir,
   auditLog: auditLog,
   security: security
 }).init();
 
 const moderation = new DecentralizedModeration({
-  dataDir: path.join(userDir, '.dblockbuster'),
+  dataDir: dataDir,
   peerAuth: peerAuth,
   auditLog: auditLog
 }).init();
 
 const app = express();
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginResourcePolicy: { policy: 'same-site' }
+}));
+app.use(cors({
+  origin: (origin, cb) => {
+    // Allow Electron file:// renderer (origin undefined or 'null') and loopback
+    if (!origin || origin === 'null' || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)) {
+      return cb(null, true);
+    }
+    return cb(new Error('Not allowed by loopback CORS'));
+  }
+}));
 const rateLimit = require('express-rate-limit');
 const apiLimiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 15 * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_MAX, 10) || 100,
+  max: parseInt(process.env.RATE_LIMIT_MAX, 10) || 300,
   standardHeaders: true,
   legacyHeaders: false
 });
@@ -63,6 +85,7 @@ var iceMode = 'auto';
 var fileIntegrityScanner = null;
 var autoUpdater = null;
 var contentAnnouncer = null;
+var activeHttpPort = 2097;
 const connectionLog = [];
 const CONNECTION_LOG_MAX = 200;
 
@@ -140,14 +163,26 @@ console.log = (...logs) => {
   }
 }
 function setup(){
-  // Define the destination directory for your files
   const destinationDirectory = path.join(homeDirectory, 'DBlockbuster', 'ElectronApp');
   const destinationPath = path.join(destinationDirectory, 'config.json');
-  // Read and parse the config.json file
-  const configContent = fs.readFileSync(destinationPath, 'utf-8');
-  const configJSON = JSON.parse(configContent);
-  console.log('Config file is:', configJSON);
-  return configJSON;
+  try {
+    if (!fs.existsSync(destinationDirectory)) {
+      fs.mkdirSync(destinationDirectory, { recursive: true });
+    }
+    if (!fs.existsSync(destinationPath)) {
+      fs.copyFileSync(path.join(baseDir, 'config.json'), destinationPath);
+    }
+    const eulaDest = path.join(destinationDirectory, 'eula.json');
+    if (!fs.existsSync(eulaDest) && fs.existsSync(path.join(baseDir, 'eula.json'))) {
+      fs.copyFileSync(path.join(baseDir, 'eula.json'), eulaDest);
+    }
+    const configContent = fs.readFileSync(destinationPath, 'utf-8');
+    const configJSON = JSON.parse(configContent);
+    console.log('Config file is:', configJSON);
+    return configJSON;
+  } catch (_) {
+    return JSON.parse(fs.readFileSync(path.join(baseDir, 'config.json'), 'utf-8'));
+  }
 }
 var configjson = setup();
 var eventsWebsocket;
@@ -170,6 +205,102 @@ var publicNetwork = null;
 let portMapper = null;
 var detectedAddress = '';
 
+const securityAdvisor = new SecurityAdvisor({
+  getSecuritySuite: () => securitySuite,
+  getConfig: () => readConfig(),
+  updateConfig,
+  getPeerAuth: () => peerAuth,
+  getModeration: () => moderation,
+  getFileIntegrity: () => fileIntegrityScanner,
+  getIceRegistry: () => iceRegistry,
+  getDataDir: () => dataDir,
+  onAfterHarden: async () => {
+    ensureBackgroundUtilities();
+    await applySettings();
+  }
+});
+
+const easyConnect = new EasyConnectAssistant({
+  baseDir,
+  getPublicNetwork: () => publicNetwork,
+  getPortMapper: () => portMapper,
+  getNodeRoles: () => nodeRoles,
+  getIceRegistry: () => iceRegistry,
+  getConfig: () => readConfig(),
+  updateConfig,
+  startSignalingRole: () => setRole('signaling', true)
+});
+
+function ensureBackgroundUtilities() {
+  if (!fileIntegrityScanner) {
+    try {
+      fileIntegrityScanner = new FileIntegrityScanner({
+        db: getDB(),
+        auditLog,
+        scanIntervalMs: parseInt(process.env.INTEGRITY_SCAN_INTERVAL_MS, 10) || 30 * 60 * 1000,
+        onRemoved: ({ type, tmdbId, reasons, season, episode }) => {
+          console.log(`Removed malformed ${type} ${tmdbId}: ${reasons.join(', ')}`);
+          if (contentAnnouncer) contentAnnouncer.onFileRemoved({ type, tmdbId, season, episode });
+          refreshSharedContent();
+        }
+      });
+      fileIntegrityScanner.start();
+    } catch (e) {
+      console.log('Integrity scanner init warning:', e.message);
+    }
+  }
+  if (!autoUpdater) {
+    try {
+      autoUpdater = new AutoUpdater({
+        currentVersion: require('./package.json').version,
+        checkInterval: parseInt(process.env.UPDATE_CHECK_INTERVAL_MS, 10) || 3600000
+      });
+      autoUpdater.on('update-available', (release) => {
+        console.log(`Update available: v${release.version}`);
+        if (auditLog) auditLog.log({ category: 'system', action: 'update-available', details: { version: release.version } });
+      });
+      autoUpdater.on('error', (err) => {
+        console.log('Auto-updater error:', err.message);
+      });
+      autoUpdater.startChecking();
+    } catch (_) {}
+  }
+}
+
+function ensureLocalApiServer() {
+  ensureBackgroundUtilities();
+  if (httpserver && httpserver.listening) return activeHttpPort;
+  const preferredPort = parseInt(process.env.HTTP_PORT, 10) || configjson.http_port || 2097;
+  const httpHost = process.env.HTTP_HOST || configjson.http_host || '127.0.0.1';
+  activeHttpPort = preferredPort;
+  httpserver = app.listen(preferredPort, httpHost, () => {
+    const addr = httpserver && httpserver.address();
+    if (addr && addr.port) activeHttpPort = addr.port;
+  });
+  httpserver.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      httpserver = app.listen(0, httpHost, () => {
+        const addr = httpserver && httpserver.address();
+        if (addr && addr.port) activeHttpPort = addr.port;
+      });
+    } else {
+      console.log('HTTP server error:', err.message);
+    }
+  });
+  return activeHttpPort;
+}
+
+function refreshSharedContent() {
+  if (contentServer) {
+    contentServer.scanContent();
+  }
+  if (publicNetwork) {
+    const volunteer = !!(nodeRoles && ROLE_NAMES.some(role => nodeRoles[role]));
+    const media = p2pRunning && configjson.webrtc_enabled !== false;
+    publicNetwork.update({ content: media ? contentServer : null, volunteer });
+  }
+}
+
 function notifyState() {
   for (const listener of stateListeners) listener();
 }
@@ -180,19 +311,13 @@ function startStopP2P() {
       eventsWebsocket.close();
       eventsWebsocket = null;
     }
-    if (httpserver) {
-      httpserver.close();
-      httpserver = null;
-    }
     if (signalingClient) signalingClient.stop();
-    if (nodeRoles) nodeRoles.stop();
     if (contentServer) contentServer.destroy();
     if (connectionManager) connectionManager.destroy();
     if (iceRegistry) iceRegistry.stopHealthChecks();
     if (webrtcRelay) webrtcRelay.destroy();
     if (apiClient) apiClient.disconnect();
     signalingClient = null;
-    nodeRoles = null;
     contentServer = null;
     connectionManager = null;
     iceRegistry = null;
@@ -212,10 +337,11 @@ function startStopP2P() {
 async function startP2PService (){
     const test = new Notification();
     test.title = "P2P Initializing";
-    test.body = "Peer-to-peer communications starting up over decentralized discovery (WebRTC, STUN/TURN, trackers, libp2p, and volunteer gateways).";
+    test.body = "Peer-to-peer communications starting up over decentralized discovery (WebRTC, STUN/TURN, trackers, MQTT mesh, libp2p, and volunteer gateways).";
     test.show();
     p2pRunning = true;
     configjson = setup();
+    ensureLocalApiServer();
     notifyState();
 
     const relayMode = configjson.relay_mode || 'auto';
@@ -226,7 +352,7 @@ async function startP2PService (){
       ice_mode: configjson.ice_mode || 'auto',
       ice_check_interval: configjson.ice_check_interval || 300000
     });
-    iceRegistry.on('health-check', (results) => console.log('ICE health check complete:', JSON.stringify(iceRegistry.getSummary())));
+    iceRegistry.on('health-check', () => console.log('ICE health check complete:', JSON.stringify(iceRegistry.getSummary())));
 
     webrtcRelay = new WebRTCRelay({
       stun_servers: configjson.stun_servers,
@@ -234,6 +360,7 @@ async function startP2PService (){
       ice_mode: configjson.ice_mode || 'auto',
       ice_check_interval: configjson.ice_check_interval,
       udp_port: mediaUdpPort(configjson),
+      maxPeers: (configjson.connections && configjson.connections.maxPeers) || 15,
       moderation: moderation
     });
     webrtcRelay.nodeSource = () => nodeDirectory.list();
@@ -286,15 +413,10 @@ async function startP2PService (){
     iceRegistry.startHealthChecks();
     webrtcRelay.setContentServer(contentServer);
 
-    const httpPort = parseInt(process.env.HTTP_PORT, 10) || configjson.http_port || 2097;
-    const httpHost = process.env.HTTP_HOST || configjson.http_host || '127.0.0.1';
-    httpserver = app.listen(httpPort, httpHost);
-    httpserver.on('error', (err) => console.log('HTTP server error:', err.message));
-
     refreshSignaling();
     syncPublicNetwork();
 
-    if (configjson.api_enabled) {
+    if (configjson.api_enabled && configjson.api_base_url) {
       apiClient = new GatewayAPIClient({
         api_base_url: configjson.api_base_url,
         api_enabled: configjson.api_enabled
@@ -320,30 +442,6 @@ async function startP2PService (){
       db: getDBr(),
       announceIntervalMs: parseInt(process.env.ANNOUNCE_INTERVAL_MS, 10) || 5 * 60 * 1000
     });
-
-    fileIntegrityScanner = new FileIntegrityScanner({
-      db: getDB(),
-      auditLog,
-      scanIntervalMs: parseInt(process.env.INTEGRITY_SCAN_INTERVAL_MS, 10) || 30 * 60 * 1000,
-      onRemoved: ({ type, tmdbId, path: fp, reasons, season, episode }) => {
-        console.log(`Removed malformed ${type} ${tmdbId}: ${reasons.join(', ')}`);
-        if (contentAnnouncer) contentAnnouncer.onFileRemoved({ type, tmdbId, season, episode });
-      }
-    });
-    fileIntegrityScanner.start();
-
-    autoUpdater = new AutoUpdater({
-      currentVersion: require('./package.json').version,
-      checkInterval: parseInt(process.env.UPDATE_CHECK_INTERVAL_MS, 10) || 3600000
-    });
-    autoUpdater.on('update-available', (release) => {
-      console.log(`Update available: v${release.version}`);
-      if (auditLog) auditLog.log({ category: 'system', action: 'update-available', details: { version: release.version } });
-    });
-    autoUpdater.on('error', (err) => {
-      console.log('Auto-updater error:', err.message);
-    });
-    autoUpdater.startChecking();
 }
 ////
 ////
@@ -433,13 +531,21 @@ function syncPublicNetwork() {
       trackers: config.trackers,
       namespace: config.discovery_namespace,
       libp2p: config.libp2p !== false,
+      mqtt: config.mqtt_discovery !== false,
+      mqttBrokers: config.mqtt_brokers,
+      meta: { name: config.providerUsername || 'DBlockbuster Node' },
       maxPeers: (config.connections || {}).maxPeers,
       ice: { stun_servers: config.stun_servers, turn_servers: config.turn_servers, ice_mode: config.ice_mode || 'auto', udp_port: mediaUdpPort(config) }
     });
     publicNetwork.on('tracker-error', ({ url, error }) => console.log('Tracker error:', url, error));
+    publicNetwork.on('mqtt-error', ({ url, error }) => console.log('MQTT broker warning:', url, error));
     publicNetwork.rendezvous.on('tracker-open', ({ url }) => console.log('Listed on tracker:', url));
     publicNetwork.rendezvous.on('answered', ({ topic }) => console.log('Peer asked for:', topic));
     publicNetwork.rendezvous.on('peer-error', ({ error }) => console.log('Peer connection error:', error));
+    if (publicNetwork.mqtt) {
+      publicNetwork.mqtt.on('broker-open', ({ url }) => console.log('Connected to public MQTT mesh:', url));
+      publicNetwork.mqtt.on('answered', ({ peerId }) => console.log('Peer signaled over MQTT mesh:', peerId));
+    }
     if (publicNetwork.libp2p) {
       publicNetwork.libp2p.on('listed', ({ topics }) => console.log('Listed on the libp2p network:', topics, 'entries'));
       publicNetwork.libp2p.on('answered', () => console.log('Peer connected through libp2p'));
@@ -581,12 +687,21 @@ app.get("/providable", function(req, res) {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //This is our streaming video api MWAHAHAHAHHAHAH! i hope its a success!
+const VIDEO_MIME_BY_EXT = {
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mkv': 'video/x-matroska',
+  '.mov': 'video/quicktime',
+  '.ogv': 'video/ogg',
+  '.avi': 'video/x-msvideo',
+  '.ts': 'video/mp2t'
+};
+
 app.get("/video", function(req, res) {
   try {
-    const range = s(req.headers.range);
-
-    // Ensure there is a range given for the video
-    if (range === undefined || range === null) {
+    const rawRange = req.headers.range;
+    if (!rawRange || typeof rawRange !== 'string') {
       return res.status(400).json({
         error: 'Range header is missing.',
         errorCode: 400,
@@ -594,9 +709,9 @@ app.get("/video", function(req, res) {
     }
 
     if (!configjson.localProvide) {
-      return res.status(400).json({
-        error: 'Invalid configuration or missing broadcasterId.',
-        errorCode: 400,
+      return res.status(403).json({
+        error: 'Local HTTP streaming is disabled in settings.',
+        errorCode: 403,
       });
     }
 
@@ -606,42 +721,36 @@ app.get("/video", function(req, res) {
     const videoQuality = String(s(quality)).toUpperCase();
     const index = fileIndex ? s(ss(fileIndex)) : 1;
 
-    let path;
+    let dbFilePath = '';
 
     switch (videoType) {
-      case 'tv':
+      case 'tv': {
         if (season === undefined || episode === undefined) {
-          return res.status(414).json({
-            error: 'Please include a &season=&episode= query tag to your URL request!',
-            errorCode: 414,
+          return res.status(400).json({
+            error: 'Please include &season=&episode= query parameters.',
+            errorCode: 400,
           });
         }
-
         const tvSeason = s(ss(season));
         const tvEpisode = s(ss(episode));
-
         if (checkProvidable(id, videoQuality, tvSeason, tvEpisode)) {
-          const result = getDBr().prepare('SELECT filePath FROM TVShows WHERE Id=? AND Quality=? AND Season=? AND Episode=? AND FileIndex=?').get(id, videoQuality, tvSeason, tvEpisode, index);
-          path = result.FilePath;
+          const result = getDBr().prepare('SELECT FilePath FROM TVShows WHERE Id=? AND Quality=? AND Season=? AND Episode=? AND FileIndex=?').get(id, videoQuality, tvSeason, tvEpisode, index);
+          dbFilePath = result && (result.FilePath || result.filePath);
         } else {
-          return res.status(404).json({
-            error: 'No Providable File Found!',
-            errorCode: 404,
-          });
+          return res.status(404).json({ error: 'No Providable File Found!', errorCode: 404 });
         }
         break;
+      }
 
-      case 'movie':
-        if (checkProvidable(id, videoQuality)){
-          const result = getDBr().prepare('SELECT filePath FROM Movies WHERE Id=? AND Quality=? AND FileIndex=?').get(id, videoQuality, index);
-          path = result.FilePath;
+      case 'movie': {
+        if (checkProvidable(id, videoQuality)) {
+          const result = getDBr().prepare('SELECT FilePath FROM Movies WHERE Id=? AND Quality=? AND FileIndex=?').get(id, videoQuality, index);
+          dbFilePath = result && (result.FilePath || result.filePath);
         } else {
-          return res.status(404).json({
-            error: 'No Providable File Found!',
-            errorCode: 404,
-          });
+          return res.status(404).json({ error: 'No Providable File Found!', errorCode: 404 });
         }
         break;
+      }
 
       default:
         return res.status(400).json({
@@ -650,42 +759,62 @@ app.get("/video", function(req, res) {
         });
     }
 
-    const videoPath = `${path}`;
-    if (!videoPath) {
+    const videoPath = String(dbFilePath || '').replace(/^"(.*)"$/, '$1').trim();
+    if (!videoPath || !fs.existsSync(videoPath)) {
       return res.status(404).json({
-        error: 'File path not found.',
+        error: 'File path not found on disk.',
         errorCode: 404,
       });
     }
 
-    // Perform fs.statSync and fs.createReadStream only if not in the cache
-    const videoSize = fs.statSync(videoPath).size;
-    
-    // Parse Range
-    // Example: "bytes=32324-"
-    const CHUNK_SIZE = 10 ** 7; // 10MB
-    const start = Number(range.replace(/\D/g, ""));
-    const end = Math.min(start + CHUNK_SIZE, videoSize - 1);
-    // Create headers
+    const stat = fs.statSync(videoPath);
+    if (!stat.isFile() || stat.size <= 0) {
+      return res.status(404).json({ error: 'Invalid media file.', errorCode: 404 });
+    }
+    const videoSize = stat.size;
+
+    const rangeMatch = /^bytes=(\d*)-(\d*)$/i.exec(rawRange.trim());
+    if (!rangeMatch) {
+      res.setHeader('Content-Range', `bytes */${videoSize}`);
+      return res.status(416).json({ error: 'Malformed Range header.', errorCode: 416 });
+    }
+
+    const CHUNK_SIZE = 10 ** 7; // 10MB max chunk
+    const start = rangeMatch[1] ? parseInt(rangeMatch[1], 10) : 0;
+    if (!Number.isFinite(start) || start < 0 || start >= videoSize) {
+      res.setHeader('Content-Range', `bytes */${videoSize}`);
+      return res.status(416).json({ error: 'Requested range not satisfiable.', errorCode: 416 });
+    }
+    const requestedEnd = rangeMatch[2] ? parseInt(rangeMatch[2], 10) : (start + CHUNK_SIZE);
+    const end = Math.min(
+      Number.isFinite(requestedEnd) && requestedEnd >= start ? requestedEnd : (start + CHUNK_SIZE),
+      start + CHUNK_SIZE,
+      videoSize - 1
+    );
+
+    const ext = path.extname(videoPath).toLowerCase();
+    const contentType = VIDEO_MIME_BY_EXT[ext] || 'video/mp4';
     const contentLength = end - start + 1;
-    const headers = {
-      "Content-Range": `bytes ${start}-${end}/${videoSize}`,
-      "Accept-Ranges": "bytes",
-      "Content-Length": contentLength,
-      "Content-Type": "video/mp4",
-    };
-    // HTTP Status 206 for Partial Content
-    res.writeHead(206, headers);
-    // Create video read stream for this particular chunk
+    res.writeHead(206, {
+      'Content-Range': `bytes ${start}-${end}/${videoSize}`,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': contentLength,
+      'Content-Type': contentType,
+    });
     const videoStream = fs.createReadStream(videoPath, { start, end });
-    // Stream the video chunk to the client
+    videoStream.on('error', () => {
+      if (!res.headersSent) res.status(500).end();
+      else res.destroy();
+    });
     videoStream.pipe(res);
   } catch (error) {
     console.error('Error in /video endpoint:', error);
-    res.status(500).json({
-      error: 'Internal Server Error',
-      errorCode: 500,
-    });
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: 'Internal Server Error',
+        errorCode: 500,
+      });
+    }
   }
 });
 
@@ -796,7 +925,7 @@ app.get('/api/v1/status', function(req, res) {
   res.json(status);
 });
 
-app.post('/api/v1/webrtc/offer', express.json(), function(req, res) {
+app.post('/api/v1/webrtc/offer', express.json({ limit: '128kb' }), function(req, res) {
   if (!webrtcRelay) {
     return res.status(503).json({ error: 'WebRTC not enabled' });
   }
@@ -804,8 +933,28 @@ app.post('/api/v1/webrtc/offer', express.json(), function(req, res) {
   if (!peerId || !offer) {
     return res.status(400).json({ error: 'peerId and offer required' });
   }
+  const clientIp = req.ip || '127.0.0.1';
+  if (moderation && moderation.isPeerBanned(peerId)) {
+    if (auditLog) auditLog.log({ category: 'security', action: 'banned-peer-blocked', details: { peerId, ip: clientIp } });
+    return res.status(403).json({ error: 'Peer is banned by local moderation policy' });
+  }
+  if (ipReputation && ipReputation.isBanned(clientIp)) {
+    return res.status(429).json({ error: 'IP temporarily blocked due to bad reputation' });
+  }
+  if (signalingLimiter && !signalingLimiter.consume(String(peerId), 2)) {
+    if (ipReputation) ipReputation.recordViolation(clientIp, 'signaling_flood', 'medium');
+    if (auditLog) auditLog.log({ category: 'security', action: 'rate-limit-exceeded', details: { peerId, ip: clientIp, severity: 'warning' } });
+    return res.status(429).json({ error: 'Signaling rate limit exceeded' });
+  }
+  if (threatDetector) {
+    const floodAlert = threatDetector.checkMessageRate(String(peerId));
+    if (floodAlert && auditLog) {
+      auditLog.log({ category: 'security', action: 'threat-alert', details: { peerId, alert: floodAlert.type, detail: floodAlert.detail, severity: 'warning' } });
+    }
+  }
   logConnection({ type: 'webrtc', action: 'offer', peer: peerId });
   webrtcRelay.handleOffer(peerId, offer).then((answer) => {
+    if (ipReputation) ipReputation.recordGoodBehavior(clientIp, 'webrtc-offer-accepted');
     logConnection({ type: 'webrtc', action: 'connected', peer: peerId });
     res.json({ success: true, peerId, answer });
   }).catch(err => {
@@ -813,14 +962,18 @@ app.post('/api/v1/webrtc/offer', express.json(), function(req, res) {
   });
 });
 
-app.post('/api/v1/webrtc/ice-candidate', express.json(), function(req, res) {
+app.post('/api/v1/webrtc/ice-candidate', express.json({ limit: '64kb' }), function(req, res) {
   if (!webrtcRelay) {
     return res.status(503).json({ error: 'WebRTC not enabled' });
   }
-  const { peerId, candidate } = req.body;
+  const { peerId, candidate } = req.body || {};
   if (!peerId || !candidate) {
     return res.status(400).json({ error: 'peerId and candidate required' });
   }
+  if (signalingLimiter && !signalingLimiter.consume(String(peerId), 1)) {
+    return res.status(429).json({ error: 'ICE candidate rate limit exceeded' });
+  }
+  if (threatDetector) threatDetector.checkMessageRate(String(peerId));
   webrtcRelay.handleIceCandidate(peerId, candidate).then(() => {
     res.json({ success: true });
   }).catch(err => {
@@ -892,24 +1045,77 @@ app.get('/api/v1/streams', function(req, res) {
   res.json({ streams: contentServer.getActiveStreams() });
 });
 
-app.get('/api/v1/security', function(req, res) {
-  const entries = auditLog ? auditLog.getEntries() : [];
+function getSecurityDashboardData() {
+  ensureBackgroundUtilities();
+  const entries = auditLog && typeof auditLog.getEntries === 'function' ? auditLog.getEntries() : [];
+  const chainCheck = auditLog && typeof auditLog.verifyChain === 'function' ? auditLog.verifyChain() : { valid: true, entriesVerified: entries.length };
   const categoryCounts = {};
   const actionCounts = {};
   let violations = 0;
   for (const e of entries) {
     categoryCounts[e.category] = (categoryCounts[e.category] || 0) + 1;
     actionCounts[e.action] = (actionCounts[e.action] || 0) + 1;
-    if (e.category === 'security' || e.action === 'error') violations++;
+    if (e.severity === 'warning' || e.severity === 'error' || e.severity === 'critical' || e.action === 'error' || String(e.action || '').includes('blocked') || String(e.action || '').includes('exceeded')) {
+      violations++;
+    }
   }
-  res.json({
-    package: !!security,
+  const alerts = threatDetector && typeof threatDetector.getAlerts === 'function' ? threatDetector.getAlerts().slice(-25).reverse() : [];
+  return {
+    package: !!securitySuite.packageLoaded,
+    source: securitySuite.source,
+    modules: securitySuite.modules,
+    chainValid: !!chainCheck.valid,
+    entriesVerified: chainCheck.entriesVerified || entries.length,
     totalEntries: entries.length,
-    violations: violations,
-    categoryCounts: categoryCounts,
-    actionCounts: actionCounts,
-    recentEvents: entries.slice(-50).reverse()
-  });
+    violations,
+    categoryCounts,
+    actionCounts,
+    recentEvents: entries.slice(-50).reverse(),
+    threatAlerts: alerts,
+    advisor: securityAdvisor.runAudit(),
+    integrity: fileIntegrityScanner ? { enabled: true, ...fileIntegrityScanner.stats() } : { enabled: false },
+    auth: peerAuth.getStatus(),
+    moderation: moderation.getState()
+  };
+}
+
+app.get('/api/v1/security', function(req, res) {
+  res.json(getSecurityDashboardData());
+});
+
+app.get('/api/v1/security/advisor', function(req, res) {
+  res.json(securityAdvisor.runAudit());
+});
+
+app.post('/api/v1/security/harden', express.json(), async function(req, res) {
+  try {
+    const result = await securityAdvisor.autoHarden();
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/v1/easy-connect', async function(req, res) {
+  try {
+    const diag = await easyConnect.diagnose();
+    res.json(diag);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/v1/easy-connect/tunnel', express.json(), async function(req, res) {
+  try {
+    const action = (req.body && req.body.action) || 'start';
+    if (action === 'stop') {
+      res.json(easyConnect.stopQuickTunnel());
+    } else {
+      res.json(await easyConnect.startQuickTunnel());
+    }
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.get('/api/v1/auth/status', function(req, res) {
@@ -926,30 +1132,49 @@ function logConnection(entry) {
   if (connectionLog.length > CONNECTION_LOG_MAX) connectionLog.length = CONNECTION_LOG_MAX;
 }
 
-app.get('/api/v1/network-overview', function(req, res) {
+function getNetworkOverviewData() {
+  const cfg = readConfig();
   const roles = nodeRoles ? nodeRoles.getStatus() : { stun: { running: false }, signaling: { running: false }, turn: { running: false } };
   const connStats = connectionManager ? connectionManager.getStats() : { totalPeers: 0, byMode: {} };
   const webrtcStats = webrtcRelay ? webrtcRelay.getStats() : null;
-  const contentCount = contentServer ? contentServer.getContentList().length : 0;
+  let dbContentCount = 0;
+  try {
+    const row = getDBr().prepare('SELECT COUNT(*) as count FROM Providable').get();
+    dbContentCount = row ? row.count : 0;
+  } catch (_) {}
+  const contentCount = contentServer ? contentServer.getContentList().length : dbContentCount;
   const activeStreams = contentServer ? contentServer.getActiveStreams().length : 0;
-  res.json({
-    provider: configjson.providerUsername || 'Unknown',
+  return {
+    provider: cfg.providerUsername || configjson.providerUsername || 'Node Provider',
+    httpPort: activeHttpPort,
     p2pRunning: p2pRunning,
     uptime: process.uptime(),
     memory: Math.round(process.memoryUsage.rss() / 1048576),
     roles: {
-      stun: roles.stun && roles.stun.running,
-      turn: roles.turn && roles.turn.running,
-      signaling: roles.signaling && roles.signaling.running,
+      stun: !!(roles.stun && roles.stun.running),
+      turn: !!(roles.turn && roles.turn.running),
+      signaling: !!(roles.signaling && roles.signaling.running),
       provider: p2pRunning
     },
+    advertised: roles.advertised || [],
     connections: connStats,
     webrtc: webrtcStats,
     contentCount: contentCount,
     activeStreams: activeStreams,
-    iceMode: configjson.ice_mode || 'auto',
+    iceMode: cfg.ice_mode || 'auto',
+    discovery: publicNetwork ? publicNetwork.getStatus() : null,
+    knownNodes: nodeDirectory.list(),
+    quickTunnel: {
+      available: easyConnect.hasQuickTunnelBinary(),
+      running: !!easyConnect.tunnelProcess,
+      url: easyConnect.tunnelUrl
+    },
     apiConnected: apiClient ? !!apiClient.authToken : false
-  });
+  };
+}
+
+app.get('/api/v1/network-overview', function(req, res) {
+  res.json(getNetworkOverviewData());
 });
 
 app.get('/api/v1/connection-log', function(req, res) {
@@ -1061,16 +1286,26 @@ app.get('/api/v1/content/:tmdbId/manifest', function(req, res) {
   }
 });
 
+async function runFileIntegrityScan() {
+  ensureBackgroundUtilities();
+  if (!fileIntegrityScanner) throw new Error('Scanner not initialized');
+  await fileIntegrityScanner._runScan();
+  return { success: true, ...fileIntegrityScanner.stats() };
+}
+
 app.post('/api/v1/file-integrity/scan', async function(req, res) {
-  if (!fileIntegrityScanner) return res.status(503).json({ error: 'Scanner not initialized' });
-  fileIntegrityScanner._runScan().then(() => {
-    res.json({ success: true, ...fileIntegrityScanner.stats() });
-  }).catch(e => res.status(500).json({ error: e.message }));
+  try {
+    const result = await runFileIntegrityScan();
+    res.json(result);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
 async function cleanupAndExit() {
   try {
     stopHeartbeat();
+    easyConnect.stopQuickTunnel();
     if (eventsWebsocket) {
       eventsWebsocket.close();
       eventsWebsocket = null;
@@ -1294,6 +1529,26 @@ async function startGateway(){
 }
 
 module.exports = {
-  startStopP2P, s, startP2PService, startNetworkProvider, setRole, setAllRoles, setWebRTC, applySettings,
-  getServiceStatus, onStateChange, moderation
-}
+  startStopP2P,
+  s,
+  startP2PService,
+  startNetworkProvider,
+  setRole,
+  setAllRoles,
+  setWebRTC,
+  applySettings,
+  getServiceStatus,
+  onStateChange,
+  moderation,
+  ensureLocalApiServer,
+  refreshSharedContent,
+  getActiveHttpPort: () => activeHttpPort,
+  getSecurityDashboardData,
+  getNetworkOverviewData,
+  runSecurityAudit: () => securityAdvisor.runAudit(),
+  autoHardenSecurity: () => securityAdvisor.autoHarden(),
+  diagnoseConnectivity: () => easyConnect.diagnose(),
+  startQuickTunnel: () => easyConnect.startQuickTunnel(),
+  stopQuickTunnel: () => easyConnect.stopQuickTunnel(),
+  runFileIntegrityScan
+};
