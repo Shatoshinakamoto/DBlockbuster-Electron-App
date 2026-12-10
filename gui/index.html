@@ -2,1057 +2,1169 @@
 <html lang="en">
 
 <head>
-
   <meta charset="UTF-8">
-  <title> DBlockbuster File Provider Electron Application</title>
-  <link rel="icon" type="image/x-icon" href="assets/logos/TabLogo.png">
+  <title>DBlockbuster — Decentralized P2P Media Studio</title>
+  <link rel="icon" type="image/png" href="assets/logos/TabLogo.png">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://image.tmdb.org https:; connect-src 'self' http://127.0.0.1:* http://localhost:* https://api.themoviedb.org;">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- KEEP THIS V so borders work properly on the Table! Under Search! --->
-  <!--<script src="jquery-3.6.3.min.js"></script>-->
-  <!-- <script type='text/javascript' src='knockout-3.5.1.js'></script> -->
-  <!--<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">-->
   <link href="./style.css" rel="stylesheet">
-  <!-- <link rel="stylesheet" href="./styleanimation.css"> -->
-  <!--<script src="./renderer.js"></script>-->
   <script src="./manage.js"></script>
   <script src="./script.js"></script>
-  <!--<script src="./script2.js"></script>-->
-  <!--<script src="./electron.js"></script>-->
 </head>
 
 <body class="body">
-  <div id="logobutton" style="background-color: #363845;padding:12rem;padding-bottom:0rem;padding-top:0rem;">
-    <img id="logobutton" class="logoClass" src="assets/logos/StreamPalLogo.png" alt="Stream Pal Top Logo">
-  </div>
-  <!-- 
-     FAQ TAB BEGIN////////////////////////////////////////////////////
-    
-    -->
-
-
-
-
-
-  <!-- 
-     HOME TAB BEGIN////////////////////////////////////////////////////
-    
-    -->
-
-  <!--Beginning Of Home Tab --->
-  <!-- <div></div> -->
-  <!-- --->
-  <div id="tabs" class="mytabs">
-
-    <input type="radio" id="tabhome" name="mytabs" checked>
-    <label class="tagSelector" id="tabhomelabel" for="tabhome" onclick='window.api.refresh_status()'><b>Status</b></label>
-    <div class="tab">
-      <h2 class="mainTitle">Status</h2>
-      <div class="homeTop">
-        <h3 style="text-shadow: 2px black ; "> Instructions</h3>
-        <ul class="homeList" style="font-weight: 150; font-size: 125%;">
-          <li>
-            First if you havent already make sure you have the movie file or tvshow file already ready to be added to the application!
-          </li>
-          <li>
-            Second , Click on any Movie or Tv Show from the Search Tabs, Movies or TV Shows Tabs, This will help
-            Automatically add the file path of this video to the your local db file this db file is used to serve the files without the potential traversal paths exploit!
-          </li>
-          <li>
-            Third, you should be taken to the upload tab automatically after clicking the movie or tvshow you want to provide please make
-            sure to fill out the proper season and episode selectors if its a tv show along with the proper quality selector option if its a movie you just
-            specify the quality type!
-
-          </li>
-          <li>
-            Fourth , refresh site as needed to reset memory.
-          </li>
-          <li>
-            Fifth, Provide videos without ads , repeat , enjoy.
-          </li>
-
-          <li id="domainLocation">Domain: Cloudflare tunnel is not started please start p2p!</li>
-        </ul>
-
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="app-sidebar">
+      <div id="logobutton" class="brand-header" title="Toggle compact navigation">
+        <img class="logoClass" src="assets/logos/TabLogo.png" alt="DBlockbuster">
+        <div class="brand-copy">
+          <span class="brand-name">DBLOCKBUSTER</span>
+          <span class="brand-sub">Decentralized P2P Studio</span>
+        </div>
       </div>
 
-      <div class="homeTabs">
-        <input type="radio" id="Bookmarks" name="homeTabs" checked>
-        <label class="tagSelector" for="Bookmarks"><b>Current Movies & TV Shows Being Broadcasted</b></label>
-        <div class="homeTab">
-          <div id="homeBookmarksDiv" class="homeDiv1">
-            <h2>Movies and TV Shows that are currently provided to a person through the service
-              from you</h2>
-            <div class="tabcontainer">
-                <h3 class="homeH3T">Tv Shows</h3>
-                  <div id="bookmarkContainer" class="containerofCardsHome">
-                    <ul id="bookmarklist" class="cards">
-                    </ul>
-                  </div>
-                  <h3 class="homeH3M">Movies</h3>
-                  <div id="bookmarkMovieContainer" class="containerofCardsHome">
-                    <ul id="moviebookmarklist" class="cards">
-                    </ul>
-                  </div>
-              <!---<div
-                style="background-color:#1e1e1e;margin-top:0rem;border:20px solid;border-color: #292929;height:600px;overflow:scroll;overflow-y:scroll;overflow-x:hidden;">
-                <ul id="activeFilesList" class="homeList" style="font-weight: 150; font-size: 125%;">
+      <nav class="sidebar-nav" aria-label="Primary Navigation">
+        <div class="nav-group">
+          <div class="nav-group-label">Library &amp; Sharing</div>
+          <label class="tagSelector nav-item" id="tabhomelabel" for="tabhome" onclick="window.api.refresh_status()">
+            <span class="nav-dot"></span><span>Overview</span>
+          </label>
+          <label class="tagSelector nav-item" id="tabwatchlabel" for="tabwatch">
+            <span class="nav-dot"></span><span>Share Video</span>
+          </label>
+          <label class="tagSelector nav-item" id="tababoutlabel" for="tababout" onclick="window.api.refresh_manage()">
+            <span class="nav-dot"></span><span>Manage Library</span>
+          </label>
+          <label class="tagSelector nav-item" id="tabsearchlabel" for="tabsearch">
+            <span class="nav-dot"></span><span>Search TMDB</span>
+          </label>
+          <label class="tagSelector nav-item" id="tabmovieslabel" for="tabmovies">
+            <span class="nav-dot"></span><span>Browse Movies</span>
+          </label>
+          <label class="tagSelector nav-item" id="tabtvlabel" for="tabtvshows">
+            <span class="nav-dot"></span><span>Browse TV Shows</span>
+          </label>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Decentralized Mesh</div>
+          <label class="tagSelector nav-item" id="tabnetworklabel" for="tabnetwork" onclick="window.networkApi.refresh()">
+            <span class="nav-dot"></span><span>Network &amp; Easy Connect</span>
+          </label>
+          <label class="tagSelector nav-item" id="tabcontentlabel" for="tabcontent" onclick="window.contentMgmtApi.refresh()">
+            <span class="nav-dot"></span><span>Shared Catalog</span>
+          </label>
+          <label class="tagSelector nav-item" id="tabconnloglabel" for="tabconnlog" onclick="window.connLogApi.refresh()">
+            <span class="nav-dot"></span><span>Peer Activity</span>
+          </label>
+          <label class="tagSelector nav-item" id="tabstatslabel" for="tabstats" onclick="window.statsApi.loadStats()">
+            <span class="nav-dot"></span><span>Analytics &amp; Backup</span>
+          </label>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Trust &amp; System</div>
+          <label class="tagSelector nav-item" id="tabsecuritylabel" for="tabsecurity" onclick="window.securityApi.startAutoRefresh()">
+            <span class="nav-dot"></span><span>Security &amp; Moderation</span>
+          </label>
+          <label class="tagSelector nav-item" id="tabchannelslabel" for="tabchannels">
+            <span class="nav-dot"></span><span>Event Console</span>
+          </label>
+          <label class="tagSelector nav-item" id="tabsettingslabel" for="tabsettings">
+            <span class="nav-dot"></span><span>Settings</span>
+          </label>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mesh-badge-mini">Zero Central Gateway · Open P2P</div>
+        <div class="sidebar-meta">
+          <span>&copy; DBlockbuster</span>
+          <a href="https://github.com/Shatoshinakamoto/DBlockbuster-Electron-App" target="_blank" rel="noreferrer">GitHub</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="app-main">
+      <!-- Sticky Top Status Header -->
+      <header class="app-topbar">
+        <div class="topbar-left">
+          <span id="topbar-status-pill" class="status-pill is-standby">Standby · Ready to Share</span>
+          <span class="topbar-stat-chip"><strong id="overview-library-count">0</strong> titles in library</span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn-secondary-sm" onclick="document.getElementById('tabsearch').checked = true; document.getElementById('searchbox').focus();">
+            + Add Movie / TV
+          </button>
+          <button type="button" id="topbar-share-btn" class="btn-share-toggle" onclick="window.servicesApi.toggleMedia()">
+            Start Sharing
+          </button>
+        </div>
+      </header>
+
+      <!-- All 13 Application Tabs (Properly Contained Inside #tabs.mytabs) -->
+      <main id="tabs" class="mytabs app-viewport">
+
+        <!-- 1. OVERVIEW / STATUS TAB -->
+        <input type="radio" id="tabhome" name="mytabs" checked>
+        <div class="tab" data-tab="tabhome">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Node Overview</h1>
+              <p class="page-subtitle">Share movies and TV episodes peer-to-peer with zero router port forwarding or networking setup.</p>
+            </div>
+          </div>
+
+          <div class="onboarding-strip">
+            <div class="step-card">
+              <span class="step-num">01</span>
+              <div>
+                <h4>Pick a Title</h4>
+                <p>Select any movie or show from <strong>Search TMDB</strong>, <strong>Browse Movies</strong>, or <strong>Browse TV</strong>.</p>
+              </div>
+            </div>
+            <div class="step-card">
+              <span class="step-num">02</span>
+              <div>
+                <h4>Attach Video File</h4>
+                <p>Choose quality (and season/episode for TV), then drop or browse for your local video file (<code>.mp4</code>, <code>.mkv</code>, <code>.webm</code>, <code>.mov</code>, <code>.avi</code>).</p>
+              </div>
+            </div>
+            <div class="step-card">
+              <span class="step-num">03</span>
+              <div>
+                <h4>Start Sharing</h4>
+                <p>Click <strong>Start Sharing</strong> above. Viewers discover you automatically via public WebTorrent trackers, MQTT mesh, STUN/TURN &amp; libp2p.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="mesh-banner">
+            <span class="mesh-banner-dot"></span>
+            <span id="domainLocation">Node in standby — Click "Start Sharing" in the top bar to publish your library over WebRTC, trackers, MQTT &amp; libp2p.</span>
+            <button type="button" class="btn-ghost-sm" onclick="document.getElementById('tabnetwork').checked = true; window.networkApi.refresh();">Easy Connect &rarr;</button>
+          </div>
+
+          <div class="homeTabs">
+            <input type="radio" id="WatchHistory01" name="homeTabs" checked>
+            <label class="subtab-label" for="WatchHistory01">Ready in Your Library</label>
+
+            <input type="radio" id="Bookmarks" name="homeTabs">
+            <label class="subtab-label" for="Bookmarks">Currently Broadcasting</label>
+
+            <div class="homeTab" id="panel-providable">
+              <div id="homeWatchDiv" class="homeDiv1">
+                <div class="section-heading-row">
+                  <h3>Movies Ready to Provide</h3>
+                </div>
+                <div id="providableMovieContainer" class="containerofCardsHome">
+                  <ul id="moviebookmarklist2" class="cards"></ul>
+                </div>
+
+                <div class="section-heading-row">
+                  <h3>TV Shows Ready to Provide</h3>
+                </div>
+                <div id="providableTvContainer" class="containerofCardsHome">
+                  <ul id="bookmarklist2" class="cards"></ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="homeTab" id="panel-broadcasting">
+              <div id="homeBookmarksDiv" class="homeDiv1">
+                <div class="section-heading-row">
+                  <h3>Active Movie Broadcasts</h3>
+                </div>
+                <div id="bookmarkMovieContainer" class="containerofCardsHome">
+                  <ul id="moviebookmarklist" class="cards"></ul>
+                </div>
+
+                <div class="section-heading-row">
+                  <h3>Active TV Broadcasts</h3>
+                </div>
+                <div id="bookmarkContainer" class="containerofCardsHome">
+                  <ul id="bookmarklist" class="cards"></ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. MANAGE LIBRARY TAB -->
+        <input type="radio" id="tababout" name="mytabs">
+        <div class="tab" data-tab="tababout">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Manage Shared Library</h1>
+              <p class="page-subtitle">Click any title card below to inspect or remove attached local file paths.</p>
+            </div>
+            <button type="button" class="settings-btn settings-btn-secondary" onclick="window.api.refresh_manage()">Refresh Library</button>
+          </div>
+
+          <div id="administrationContainer2" class="surface-panel manage-inspector" style="display:none;">
+            <div class="panel-header-inline">
+              <h3>Attached Local File Paths</h3>
+              <button type="button" class="btn-ghost-sm" onclick="document.getElementById('administrationContainer2').style.display='none'">Close</button>
+            </div>
+            <div id="administrationContainerTV" class="tv-selector-bar">
+              <label class="select-inline" id="seasonLabel">Season
+                <select id="seasonSelector" class="settings-input"></select>
+              </label>
+              <label class="select-inline" id="episodeLabel">Episode
+                <select id="episodeSelector" class="settings-input"></select>
+              </label>
+            </div>
+            <ul id="manageList" class="manage-path-list"></ul>
+          </div>
+
+          <div id="administrationContainer" class="containerofCardsHome">
+            <ul id="administrationList" class="cards"></ul>
+          </div>
+        </div>
+
+        <!-- 3. CONSOLE TAB -->
+        <input type="radio" id="tabchannels" name="mytabs">
+        <div class="tab" data-tab="tabchannels">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Event Console</h1>
+              <p class="page-subtitle">Live local diagnostic messages from UI and media handlers.</p>
+            </div>
+            <button type="button" class="settings-btn settings-btn-secondary" onclick="document.getElementById('consoleList').innerHTML=''">Clear Console</button>
+          </div>
+          <div class="surface-panel console-panel">
+            <ul id="consoleList" class="console-log-list"></ul>
+          </div>
+        </div>
+
+        <!-- 4. BROWSE MOVIES TAB -->
+        <input type="radio" id="tabmovies" name="mytabs">
+        <div class="tab" data-tab="tabmovies">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Browse Movies</h1>
+              <p class="page-subtitle">Click any movie poster to attach your local video file and share it on the decentralized mesh.</p>
+            </div>
+          </div>
+
+          <div class="tabcontainer" id="MovieListContainer">
+            <section class="catalog-shelf">
+              <div class="shelf-header">
+                <h3 class="cardContainerh3">Most Popular</h3>
+                <div class="shelf-controls">
+                  <label class="toggle-chip"><input type="checkbox" id="MostPopularMoviesMinimize" onclick="minimize(20, this)"><span>Minimize</span></label>
+                  <label class="toggle-chip"><input type="checkbox" id="MostPopularMoviesshowAll" onclick="tvshowAll(21, this)"><span>Load Extended</span></label>
+                </div>
+              </div>
+              <div class="containerofCards" id="MostPopularMovie">
+                <ul id="popularmovielist" class="cards"></ul>
+              </div>
+            </section>
+
+            <section class="catalog-shelf">
+              <div class="shelf-header">
+                <h3 class="cardContainerh3">Top Rated</h3>
+                <div class="shelf-controls">
+                  <label class="toggle-chip"><input type="checkbox" id="IMDBTopMoviesMinimize" onclick="minimize(21, this)"><span>Minimize</span></label>
+                  <label class="toggle-chip"><input type="checkbox" id="IMDBTopMoviesshowAll" onclick="tvshowAll(20, this)"><span>Load Extended</span></label>
+                </div>
+              </div>
+              <div class="containerofCards" id="IMDBTopMovie">
+                <ul id="IMDBTopmovielist" class="cards"></ul>
+              </div>
+            </section>
+
+            <section class="catalog-shelf">
+              <div class="shelf-header">
+                <h3 class="cardContainerh3">Now Playing &amp; Newest</h3>
+                <div class="shelf-controls">
+                  <label class="toggle-chip"><input type="checkbox" id="NewestMoviesMinimize" onclick="minimize(22, this)"><span>Minimize</span></label>
+                  <label class="toggle-chip"><input type="checkbox" id="NewestMoviesshowAll" onclick="tvshowAll(22, this)"><span>Load Extended</span></label>
+                </div>
+              </div>
+              <div class="containerofCards" id="NewestMovie">
+                <ul id="newestmovielist" class="cards"></ul>
+              </div>
+            </section>
+
+            <section class="catalog-shelf">
+              <div class="shelf-header">
+                <h3 class="cardContainerh3">Cult &amp; Late-Night Collection</h3>
+                <div class="shelf-controls">
+                  <label class="toggle-chip"><input type="checkbox" id="StonerMoviesMinimize" onclick="minimize(23, this)"><span>Minimize</span></label>
+                </div>
+              </div>
+              <div class="containerofCards" id="StonerMovie">
+                <ul id="stonermovielist" class="cards"></ul>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- 5. BROWSE TV SHOWS TAB -->
+        <input type="radio" id="tabtvshows" name="mytabs">
+        <div class="tab" data-tab="tabtvshows">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Browse TV Shows</h1>
+              <p class="page-subtitle">Click any series poster to pick a season, episode, and video file to share.</p>
+            </div>
+          </div>
+
+          <div class="tabcontainer" id="TVListContainer">
+            <section class="catalog-shelf">
+              <div class="shelf-header">
+                <h3 class="cardContainerh3">Most Popular Series</h3>
+                <div class="shelf-controls">
+                  <label class="toggle-chip"><input type="checkbox" id="MostPopularTVMinimize" onclick="minimize(1, this)"><span>Minimize</span></label>
+                  <label class="toggle-chip"><input type="checkbox" id="MostPopularTVshowAll" onclick="tvshowAll(3, this)"><span>Load Extended</span></label>
+                </div>
+              </div>
+              <div class="containerofCards" id="MostPopularTV">
+                <ul id="populartvlist" class="cards"></ul>
+              </div>
+            </section>
+
+            <section class="catalog-shelf">
+              <div class="shelf-header">
+                <h3 class="cardContainerh3">Top Rated Series</h3>
+                <div class="shelf-controls">
+                  <label class="toggle-chip"><input type="checkbox" id="IMDBTopTVMinimize" onclick="minimize(2, this)"><span>Minimize</span></label>
+                  <label class="toggle-chip"><input type="checkbox" id="IMDBTopTVshowAll" onclick="tvshowAll(1, this)"><span>Load Extended</span></label>
+                </div>
+              </div>
+              <div class="containerofCards" id="IMDBTopTV">
+                <ul id="IMDBToptvlist" class="cards"></ul>
+              </div>
+            </section>
+
+            <section class="catalog-shelf">
+              <div class="shelf-header">
+                <h3 class="cardContainerh3">Airing &amp; Newest</h3>
+                <div class="shelf-controls">
+                  <label class="toggle-chip"><input type="checkbox" id="NewestTVMinimize" onclick="minimize(3, this)"><span>Minimize</span></label>
+                  <label class="toggle-chip"><input type="checkbox" id="NewestTVshowAll" onclick="tvshowAll(2, this)"><span>Load Extended</span></label>
+                </div>
+              </div>
+              <div class="containerofCards" id="NewestTV">
+                <ul id="newesttvlist" class="cards"></ul>
+              </div>
+            </section>
+
+            <section class="catalog-shelf">
+              <div class="shelf-header">
+                <h3 class="cardContainerh3">Cult &amp; Late-Night Series</h3>
+                <div class="shelf-controls">
+                  <label class="toggle-chip"><input type="checkbox" id="StonerTVMinimize" onclick="minimize(24, this)"><span>Minimize</span></label>
+                </div>
+              </div>
+              <div class="containerofCards" id="StonerTV">
+                <ul id="stonertvlist" class="cards"></ul>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- 6. SEARCH TMDB TAB -->
+        <input type="radio" id="tabsearch" name="mytabs">
+        <div class="tab" data-tab="tabsearch">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Search TMDB Catalog</h1>
+              <p class="page-subtitle">Find any movie or TV series by title, then click its card to attach your local video file.</p>
+            </div>
+          </div>
+
+          <div name="SearchContainer" class="surface-panel search-bar-panel">
+            <div class="search-input-row">
+              <input type="search" id="searchbox" class="settings-input search-hero-input" placeholder="Type a movie or TV series title (e.g. The Matrix, Breaking Bad)...">
+              <button type="button" class="settings-btn" onclick="updateSearchContainerbySearch()">Search</button>
+            </div>
+          </div>
+
+          <div class="containerofCards">
+            <ul id="searchlist" class="cards"></ul>
+          </div>
+
+          <div name="pagescontainer" class="pagination-wrap">
+            <div id="pagelist" name="pageslist" class="cards2"></div>
+          </div>
+        </div>
+
+        <!-- 7. UPLOAD / SHARE VIDEO TAB -->
+        <input type="radio" id="tabwatch" name="mytabs">
+        <div class="tab" data-tab="tabwatch">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Share Video File</h1>
+              <p class="page-subtitle">Configure quality (and season/episode for TV), then drag-and-drop or browse for your video file.</p>
+            </div>
+          </div>
+
+          <div id="watchMovieContainer" style="display:none;"></div>
+          <div id="watchTvContainer" style="display:none;"></div>
+
+          <div id="detailpage" class="upload-layout">
+            <div id="detailContainer" class="surface-panel upload-meta-panel">
+              <div class="selected-title-banner">
+                <span id="detailType" class="media-type-pill">Select a Title First</span>
+                <h2 id="detailName" class="selected-title-heading">No title selected — pick one from Search, Movies, or TV Shows</h2>
+              </div>
+
+              <div class="selector-block">
+                <h3 class="selector-heading">Video Quality</h3>
+                <div id="listofqualitys" class="pill-group">
+                  <div class="card2" name="quality" onclick="updateQuality(0)">CAM</div>
+                  <div class="card2" name="quality" onclick="updateQuality(1)">SD</div>
+                  <div class="card2" name="quality" data-tag="checked" onclick="updateQuality(2)">HD</div>
+                </div>
+              </div>
+
+              <div id="seasoncontainer" class="selector-block" style="display:none;">
+                <h3 class="selector-heading">Season</h3>
+                <ul id="listofseasons" class="pill-group">
+                  <li class="card2">Season 1</li>
                 </ul>
-              </div>--->
+              </div>
+
+              <div id="episodecontainer" class="selector-block" style="display:none;">
+                <h3 class="selector-heading">Episode</h3>
+                <div id="listofepisodes" class="pill-group">
+                  <div class="card2">Episode 1</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="upload-dropzone" class="surface-panel upload-dropzone">
+              <div class="dropzone-inner">
+                <div class="dropzone-badge">MP4 · MKV · WEBM · MOV · M4V · AVI · OGV</div>
+                <h3>Drop Video File(s) Anywhere Here</h3>
+                <p>Files stay on your disk — only their verified path and chunk hashes are indexed locally for P2P streaming.</p>
+                <button type="button" class="settings-btn" onclick="pickAndUploadVideoFiles()">Choose Video File(s)...</button>
+              </div>
             </div>
           </div>
+
+          <div class="surface-panel" style="margin-top:1.25rem;">
+            <div class="panel-header-inline">
+              <h3>Upload Activity Log</h3>
+              <button type="button" class="btn-ghost-sm" onclick="document.getElementById('activeFilesList').innerHTML=''">Clear</button>
+            </div>
+            <ul id="activeFilesList" class="upload-log-list"></ul>
+          </div>
+
+          <div id="recommendedcontainer" class="catalog-shelf" style="margin-top:1.5rem;">
+            <div class="shelf-header"><h3 class="cardContainerh3">Recommended</h3></div>
+            <ul id="listofrecommended" class="cards"></ul>
+          </div>
+
+          <section id="suggestedcontainer" class="catalog-shelf">
+            <div class="shelf-header"><h3 class="cardContainerh3">Similar Titles</h3></div>
+            <ul id="listofsuggested" class="cards"></ul>
+          </section>
         </div>
 
+        <!-- 8. SECURITY & DECENTRALIZED MODERATION TAB -->
+        <input type="radio" id="tabsecurity" name="mytabs">
+        <div class="tab" data-tab="tabsecurity">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Security Advisor &amp; Moderation</h1>
+              <p class="page-subtitle">Cryptographic node identity, tamper-evident audit logging, active threat detection, and P2P signed moderation.</p>
+            </div>
+            <div class="header-btn-group">
+              <button type="button" id="sec-harden-btn" class="settings-btn" onclick="window.securityApi.autoHarden()">Auto-Harden Node</button>
+              <button type="button" class="settings-btn settings-btn-secondary" onclick="window.securityApi.refresh()">Refresh</button>
+            </div>
+          </div>
 
-        <input type="radio" id="WatchHistory01" name="homeTabs">
-        <label class="tagSelector" for="WatchHistory01"><b>Movies and TV Shows You Can Provide</b></label>
-        <div class="homeTab">
-          <div id="homeWatchDiv" class="homeDiv1">
-            <h2>Your Movies and TV Shows you have setup to provide already if person requests</h2>
-            <div class="tabcontainer">
-              <h3 class="homeH3T">Tv Shows</h3>
-                  <div id="bookmarkContainer" class="containerofCardsHome">
-                    <ul id="bookmarklist2" class="cards">
-                    </ul>
+          <div class="stats-dashboard">
+            <div class="security-status-bar">
+              <span id="security-pkg-status" class="security-badge security-badge-unknown">Initializing Security Toolkit...</span>
+              <span id="security-last-refresh" class="security-refresh-time"></span>
+            </div>
+
+            <!-- Security Advisor Audit Panel -->
+            <div class="stats-section advisor-panel">
+              <div class="advisor-overview">
+                <div id="sec-advisor-ring" class="advisor-score-ring score-good">
+                  <span id="sec-advisor-score" class="advisor-score-num">--</span>
+                  <span id="sec-advisor-grade" class="advisor-score-grade">Audit</span>
+                </div>
+                <div class="advisor-copy">
+                  <h3>Automated Security Advisor</h3>
+                  <p id="sec-advisor-summary">Evaluating 10 security controls across cryptography, loopback isolation, rate-limiting, WebRTC caps, and P2P moderation...</p>
+                </div>
+              </div>
+              <div id="sec-advisor-checks" class="advisor-checks-grid"></div>
+            </div>
+
+            <div class="stats-grid">
+              <div class="stat-card">
+                <h3>Audit Events</h3>
+                <span id="sec-total-events" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>Security Alerts</h3>
+                <span id="sec-violations" class="stat-value sec-violations">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>P2P Streams</h3>
+                <span id="sec-streams" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>Peer Sessions</h3>
+                <span id="sec-connections" class="stat-value">0</span>
+              </div>
+            </div>
+
+            <div class="two-col-grid">
+              <div class="stats-section">
+                <h3>Container &amp; File Integrity Scanner</h3>
+                <div class="stat-cards">
+                  <div class="stat-card">
+                    <h3>Status</h3>
+                    <span id="sec-integrity-status" class="stat-value">Active</span>
                   </div>
-                  <h3 class="homeH3M">Movies</h3>
-                  <div id="bookmarkMovieContainer" class="containerofCardsHome">
-                    <ul id="moviebookmarklist2" class="cards">
-                    </ul>
+                  <div class="stat-card">
+                    <h3>Verified</h3>
+                    <span id="sec-integrity-scanned" class="stat-value">0</span>
                   </div>
-              <!---<div
-                style="background-color:#1e1e1e;margin-top:0rem;border:20px solid;border-color: #292929;height:600px;overflow:scroll;overflow-y:scroll;overflow-x:hidden;">
-                <ul id="pendingFilesList" class="homeList" style="font-weight: 150; font-size: 125%;">
-                </ul>
-              </div> --->
+                  <div class="stat-card">
+                    <h3>Quarantined</h3>
+                    <span id="sec-integrity-removed" class="stat-value sec-violations">0</span>
+                  </div>
+                  <div class="stat-card">
+                    <h3>Last Scan</h3>
+                    <span id="sec-integrity-last" class="stat-value">Ready</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="stats-section">
+                <h3>RSA-2048 Peer Authentication</h3>
+                <div class="stat-cards">
+                  <div class="stat-card">
+                    <h3>Node Fingerprint</h3>
+                    <span id="sec-auth-fingerprint" class="stat-value mono-cell">-</span>
+                  </div>
+                  <div class="stat-card">
+                    <h3>Verified Peers</h3>
+                    <span id="sec-auth-peers-count" class="stat-value">0</span>
+                  </div>
+                  <div class="stat-card">
+                    <h3>Handshakes OK</h3>
+                    <span id="sec-auth-success" class="stat-value">0</span>
+                  </div>
+                  <div class="stat-card">
+                    <h3>Rejected</h3>
+                    <span id="sec-auth-failure" class="stat-value sec-violations">0</span>
+                  </div>
+                </div>
+                <div id="sec-auth-peer-list" style="margin-top:0.75rem;"></div>
+              </div>
+            </div>
+
+            <!-- Decentralized Moderation Manager -->
+            <div class="stats-section">
+              <div class="panel-header-inline">
+                <div>
+                  <h3>Decentralized Moderation &amp; Web-of-Trust</h3>
+                  <p class="muted-note">All moderation records are RSA-SHA256 signed by your node (<code id="mod-node-fp">—</code>) and synced peer-to-peer with zero central authority.</p>
+                </div>
+                <button type="button" class="settings-btn settings-btn-secondary" onclick="window.securityApi.refreshModeration()">Sync Policy</button>
+              </div>
+
+              <div id="mod-summary" class="mod-summary-strip">Loading decentralized moderation state...</div>
+
+              <div class="mod-forms-grid">
+                <div class="mod-action-row">
+                  <input type="text" id="mod-ban-peer-id" class="settings-input" placeholder="Peer ID to ban">
+                  <input type="text" id="mod-ban-reason" class="settings-input" placeholder="Reason (optional)">
+                  <button type="button" class="settings-btn" onclick="const id=document.getElementById('mod-ban-peer-id').value.trim(); const r=document.getElementById('mod-ban-reason').value.trim(); if(id && window.moderationApi){ window.moderationApi.banPeer(id, r || 'Banned by node operator'); document.getElementById('mod-ban-peer-id').value=''; }">Ban Peer</button>
+                </div>
+                <div class="mod-action-row">
+                  <input type="text" id="mod-block-content-key" class="settings-input" placeholder="Content key (e.g. movie:603 or tv:1399:1:1)">
+                  <input type="text" id="mod-block-reason" class="settings-input" placeholder="Reason (optional)">
+                  <button type="button" class="settings-btn" onclick="const k=document.getElementById('mod-block-content-key').value.trim(); const r=document.getElementById('mod-block-reason').value.trim(); if(k && window.moderationApi){ window.moderationApi.blockContent(k, r || 'Blocked by node operator'); document.getElementById('mod-block-content-key').value=''; }">Block Content</button>
+                </div>
+                <div class="mod-action-row">
+                  <input type="text" id="mod-flag-node-url" class="settings-input" placeholder="Malicious node URL (e.g. wss://bad-node.example)">
+                  <input type="text" id="mod-flag-node-reason" class="settings-input" placeholder="Reason (optional)">
+                  <button type="button" class="settings-btn settings-btn-secondary" onclick="const u=document.getElementById('mod-flag-node-url').value.trim(); const r=document.getElementById('mod-flag-node-reason').value.trim(); if(u && window.moderationApi){ window.moderationApi.flagNode(u, r || 'Flagged by node operator'); document.getElementById('mod-flag-node-url').value=''; }">Flag Node</button>
+                </div>
+              </div>
+
+              <div id="mod-active-rules" class="mod-rules-list"></div>
+            </div>
+
+            <div class="two-col-grid">
+              <div class="stats-section">
+                <h3>Events by Category</h3>
+                <div id="sec-category-bars" class="quality-bars"></div>
+              </div>
+              <div class="stats-section">
+                <h3>Events by Action</h3>
+                <div id="sec-action-bars" class="quality-bars"></div>
+              </div>
+            </div>
+
+            <div class="stats-section">
+              <h3>Tamper-Evident Audit Chain Log</h3>
+              <div class="security-event-log">
+                <table id="sec-event-table" class="security-table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Category</th>
+                      <th>Action</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sec-event-body">
+                    <tr><td colspan="4" class="table-empty-cell">No events yet</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
 
-
-      </div>
-
-
-
-    </div>
-    <!-- End Of Home Tab --->
-
-    <!-- Beginning of Manage Tab --->
-    <input type="radio" id="tababout" name="mytabs">
-    <label class="tagSelector" id="tababoutlabel" for="tababout" onclick='window.api.refresh_manage()'><b>Manage</b></label>
-    <div class="tab">
-      <h3 class="homeH3M">Choose a Option Below to manage your file paths if it disappears its because there werent any file paths so it helped clear it out your db!</h3>
-      <div id="administrationContainer" class="containerofCardsHome" style="padding-bottom:2em;">
-        <ul id="administrationList" class="cards">
-          <div class="card" id="manage-id" onclick='manageCardClicked("exampleId", "movie", this)'>Movie<img src="assets/image.png">
-            <footer>Click me to display file paths i have setup for this one</footer>
-          </div>
-          <div class="card" id="manage-id2" onclick='manageCardClicked("exampleId", "tv", this)'>TV Show<img src="assets/image.png">
-            <footer>Click me to display file paths i have setup for this one</footer>
-          </div>
-        </ul>
-      </div>
-
-      <div id="administrationContainer2" style="display:none;background-color:#1e1e1e;border:5px solid
-        black;height:600px;overflow:scroll;overflow-y:scroll;overflow-x:hidden;">
-        <div id="administrationContainerTV" style="background-color:#1e1e1e;border:5px solid
-        #8128ee;height:50px;margin:1em;padding:1em;text-align:center;">
-        <label class="customSelectionDropDown" id="seasonLabel">Season:<select id="seasonSelector">
-          <option value="option1">option 1</option>
-          <option value="option2">option 2</option>
-        </select></label>
-        <label class="customSelectionDropDown" id="episodeLabel" style="margin-left:2em">Episode:<select id="episodeSelector">
-          <option value="option1">option 1</option>
-          <option value="option2">option 2</option>
-        </select></label>
-        </div>
-        <ul id="manageList" class="homeList" style="font-weight: 150; font-size: 125%;">
-          <li>/This/Will/BE/File/Path/example.mp4 <button onclick='removePath("/This/Will/BE/File/Path/example.mp4")'>remove</button></li>
-        </ul>
-      </div>
-    </div>
-    <!-- End of Manage Tab --->
-    <!-- 
-     Console TAB BEGIN////////////////////////////////////////////////////
-    
-    -->
-
-    <!-- Beginning of Console Tab-->
-    <input type="radio" id="tabchannels" name="mytabs">
-    <label class="tagSelector" for="tabchannels" id="tabchannelslabel"><b>Console</b></label>
-    <div class="tab">
-      <h2 class="mainTitle">Console</h2>
-      <!--   -->
-      <div class="tabcontainer">
-        <section>
-          <h2 class="mainTitleseasons">In Beta </h2>
-
-          <div
-            style="background-color:#1e1e1e;border:5px solid black;height:600px;overflow:scroll;overflow-y:scroll;overflow-x:hidden;">
-            <ul id="consoleList" class="homeList" style="font-weight: 150; font-size: 125%;">
-            </ul>
-          </div>
-          <p>We done said it was in beta please dont ask again!</p>
-        </section>
-      </div>
-      <!-- no div -->
-    </div>
-    <!-- End of Console Tab-->
-    <!-- 
-    MOVIES TAB BEGIN////////////////////////////////////////////////////
-    
-    -->
-    <!-- Beginning of Movies Tab --->
-    <input type="radio" id="tabmovies" name="mytabs">
-    <label class="tagSelector" for="tabmovies" id="tabmovieslabel"><b>Movies</b></label>
-    <div class="tab">
-      <h2 class="mainTitle">Movies</h2>
-      <div class="tabcontainer" id="MovieListContainer">
-
-
-        <div class="cardContainerDiv1">
-          <div class="cardContainerDiv2">
-            <h3 class="cardContainerh3">Most Popular</h3>
-            <p><input type="checkbox" id="MostPopularMoviesMinimize" onclick="minimize(20, this)"></input></p>
-            <p tag="c">Minimize</p>
-            <p><input type="checkbox" id="MostPopularMoviesshowAll" onclick="tvshowAll(21, this)"></input></p>
-            <p tag="c">Show All</p>
-          </div>
-
-          <div class="containerofCards">
-            <ul id="popularmovielist" class="cards">
-
-            </ul>
-          </div>
-        </div>
-
-        <div class="cardContainerDiv1">
-          <div class="cardContainerDiv02">
-            <h3 class="cardContainerh3">Top IMDB</h3>
-            <p><input type="checkbox" id="IMDBTopMoviesMinimize" onclick="minimize(21, this)"></input></p>
-            <p tag="c">Minimize</p>
-            <p><input type="checkbox" id="IMDBTopMoviesshowAll" onclick="tvshowAll(20, this)"></input></p>
-            <p tag="c">Show All</p>
-          </div>
-          <div class="containerofCards">
-            <ul id="IMDBTopmovielist" class="cards">
-            </ul>
-          </div>
-        </div>
-
-        <div class="cardContainerDiv1">
-          <div class="cardContainerDiv2">
-            <h3 class="cardContainerh3">Newest</h3>
-            <p><input type="checkbox" id="NewestMoviesMinimize" onclick="minimize(22, this)"></input></p>
-            <p tag="c">Minimize</p>
-            <p><input type="checkbox" id="NewestMoviesshowAll" onclick="tvshowAll(22, this)"></input></p>
-            <p tag="c">Show All</p>
-          </div>
-          <div class="containerofCards">
-            <ul id="newestmovielist" class="cards">
-              <li id="movieLisst"></li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="cardContainerDiv1">
-          <div class="cardContainerDiv02">
-            <h3 class="cardContainerh3">Stoner Collection</h3>
-            <p><input type="checkbox" id="StonerMoviesMinimize" onclick="minimize(23, this)"></input></p>
-            <p tag="c">Minimize</p>
-          </div>
-          <div class="containerofCards">
-            <ul id="stonermovielist" class="cards">
-            </ul>
-          </div>
-        </div>
-      </div>
-
-
-
-    </div>
-    <!-- End of Movies Tab --
-    --------------------------------------------->
-
-
-    <!-- Tv Shows --->
-    <!-- 
-     TV SHOWS TAB BEGIN////////////////////////////////////////////////////
-    
-    -->
-
-    <input type="radio" id="tabtvshows" name="mytabs">
-    <label class="tagSelector" for="tabtvshows" id="tabtvlabel"><b>TV Shows</b></label>
-    <div class="tab">
-      <h2 class="mainTitle">TV Shows</h2>
-      <div class="tabcontainer" id="TVListContainer">
-        <!-- Most Popular Container Beginning --->
-        <div class="cardContainerDiv1">
-          <div class="cardContainerDiv2">
-            <h3 class="cardContainerh3">Most Popular</h3>
-            <p><input type="checkbox" id="MostPopularTVMinimize"></input></p>
-            <p tag="c">Minimize</p>
-            <p><input type="checkbox" id="MostPopularTVshowAll" onclick="tvshowAll(3, this)"></input></p>
-            <p tag="c">Show All</p>
-          </div>
-          <!-- The Actual container list below that gets objects filled into it is the populartvlist ul object below V--->
-          <div class="containerofCards">
-            <ul id="populartvlist" class="cards">
-            </ul>
-          </div>
-        </div>
-        <!--- Most Popular Container End --->
-
-
-
-        <!--- Top IMDB Container! --->
-        <div class="cardContainerDiv1">
-          <div class="cardContainerDiv02">
-            <h3 class="cardContainerh3">Top IMDB</h3>
-            <p><input type="checkbox" id="IMDBTopTVMinimize"></input></p>
-            <p tag="c">Minimize</p>
-            <p><input type="checkbox" id="IMDBTopTVshowAll" onclick="tvshowAll(1, this)"></input></p>
-            <p tag="c">Show All</p>
-          </div>
-          <div class="containerofCards">
-            <ul id="IMDBToptvlist" class="cards">
-            </ul>
-          </div>
-        </div>
-
-
-        <div class="cardContainerDiv1">
-          <div class="cardContainerDiv2">
-            <h3 class="cardContainerh3">Newest</h3>
-            <p><input type="checkbox" id="NewestTVMinimize"></input></p>
-            <p tag="c">Minimize</p>
-            <p><input type="checkbox" id="NewestTVshowAll" onclick="tvshowAll(2, this)"></input></p>
-            <p tag="c">Show All</p>
-          </div>
-          <div class="containerofCards">
-            <ul id="newesttvlist" class="cards">
-            </ul>
-          </div>
-        </div>
-
-        <div class="cardContainerDiv1">
-          <div class="cardContainerDiv02">
-            <h3 class="cardContainerh3">Stoner Flixs</h3>
-            <p><input type="checkbox" id="StonerTVMinimize" style="padding-bottom:0rem;"></input></p>
-            <p tag="c">Minimize</p>
-          </div>
-          <div class="containerofCards">
-            <ul id="stonertvlist" class="cards">
-            </ul>
-          </div>
-        </div>
-
-
-      </div>
-    </div>
-
-    <!--- End of TV Shows Tab --->
-    <!-- 
-    BEGINNING/////////////////////////////////////////////////////
-    OF SEARCH TAB ////////////////////////////////////////////////
-    //////////////////////////////////////////////////////////////
-    -->
-
-    <!-- Beginning of The Search Tab -->
-    <input type="radio" id="tabsearch" name="mytabs">
-    <label class="tagSelector" for="tabsearch" id="tabsearchlabel"><b>Search</b></label>
-    <div class="tab">
-      <h2 class="mainTitle">Search For A Movie or TV Show</h2>
-      <div name="SearchContainer" class="containerofCards2">
-        <h1 class="mainTitleseasons">Search</h1>
-        <div class="cards5">
-          <input type="search" id="searchbox"></input>
-        </div>
-
-      </div>
-
-      <div class="containerofCards">
-        <ul id="searchlist" class="cards">
-        </ul>
-      </div>
-
-      <div name="pagescontainer" class="containerofCards2">
-        <h1 class="mainTitleseasons">Pages</h1>
-        <div id="pagelist" name="pageslist" class="cards2">
-        </div>
-      </div>
-    </div>
-    <!-- END of The Search Tab -->
-
-
-
-    <!-- Beginning of The Add File Tab -->
-    <input type="radio" id="tabwatch" name="mytabs">
-    <label class="tagSelector" for="tabwatch" id="tabwatchlabel"><b>Upload</b></label>
-
-
-    <div class="tab">
-      <h2 class="mainTitle">Upload Video Files</h2>
-      <p class="footerClass">Just Drag and drop the video here after selecting the quality and if its tv show select
-        season and episode</p>
-      <!-- mkv These will be how we will display video files provided by our decentralized setup!
-        <video width="320" height="240" controls src="assets/animation.mkv"></video>
-        <-- mp4
-        <video width="320" height="240" controls>
-          <source src="assets/animation.mp4" type="video/mp4" />
-        </video> -->
-      <div id="watchMovieContainer">
-        <!-- <iframe sandbox="" id="watchMoviePlayer" class="videoplayer" width="90%" height="800px" src="" frameborder="0"
-          allowfullscreen allow="encrypted-media; media; autoplay" style="display: none;"></iframe> --->
-
-      </div>
-      <div id="watchTvContainer">
-
-        <!--- <iframe
-          sandbox="allow-forms allow-modals allow-pointer-lock allow-same-origin allow-scripts allow-top-navigation"
-          id="watchTvPlayer" class="videoplayer" scrolling="no" width="90%" height="800px" src="" frameborder="0"
-          allowfullscreen allow="encrypted-media; media; autoplay"></iframe>--->
-      </div>
-
-
-      <div id="detailpage">
-        <div id='detailContainer' class="containerofCards2" style="background: #464652;">
-          <div class="border2">
-            <h2 id="detailType" class="mainTitleDetails">Tv Show</h2>
-            <h2 id="detailName" class="mainTitleDetails">Title:</h2>
-          </div>
-
-          <div class="border2">
-            <h2 class="mainTitleDetails">Quality</h2>
-            <ul id="listofqualitys" class="cards2"
-              style="padding-top:.25rem;margin-top: .25rem;padding-bottom:0rem;margin-bottom:0rem">
-              <div class="card2" name="quality" onclick="updateQuality(0)" style='font-size: 1.2rem;'>CAM</div>
-              <div class="card2" name="quality" onclick="updateQuality(1)">SD</div>
-              <div class="card2" name="quality" onclick="updateQuality(2)">HD</div>
-            </ul>
-          </div>
-
-          <div id="seasoncontainer" class="border2">
-            <h2 class="mainTitleDetails">Seasons</h2>
-            <ul id="listofseasons" class="cards2" style="padding-bottom:0rem;margin-bottom:0rem">
-              <div class="card2">Season 1</div>
-            </ul>
-          </div>
-
-          <div id="episodecontainer" class="border2">
-            <h2 class="mainTitleDetails">Episodes</h2>
-            <div id="listofepisodes" class="cards2" style="padding-bottom:0rem;margin-bottom:0rem">
-              <div class="card2">Episode 1</div>
+        <!-- 9. NETWORK & ZERO-CONFIG EASY CONNECT TAB -->
+        <input type="radio" id="tabnetwork" name="mytabs">
+        <div class="tab" data-tab="tabnetwork">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Decentralized Network &amp; Easy Connect</h1>
+              <p class="page-subtitle">Automatic NAT traversal over public STUN servers, WebTorrent trackers, MQTT WebSocket mesh, UPnP/NAT-PMP, and libp2p.</p>
+            </div>
+            <div class="header-btn-group">
+              <button type="button" class="settings-btn" onclick="window.networkApi.diagnose()">Run NAT Check</button>
+              <button type="button" class="settings-btn settings-btn-secondary" onclick="window.networkApi.refresh()">Refresh</button>
             </div>
           </div>
 
+          <div class="stats-dashboard">
+            <!-- Zero-Networking Easy Connect Card -->
+            <div class="stats-section easy-connect-card">
+              <div class="ec-header">
+                <div>
+                  <span class="ec-kicker">ZERO PORT-FORWARDING ASSISTANT</span>
+                  <h3 id="ec-nat-tier">Zero-Config Outbound Mesh</h3>
+                </div>
+                <span class="advisor-pill pill-pass">NO ROUTER SETUP NEEDED</span>
+              </div>
+              <p id="ec-plain-summary" class="ec-summary">Ready to share! Your node uses outbound WebRTC hole-punching and public rendezvous servers — no router setup or port forwarding needed.</p>
+
+              <div class="ec-grid">
+                <div class="ec-item">
+                  <span class="ec-label">Public STUN Reflexive IP</span>
+                  <strong id="ec-public-ip">Detecting...</strong>
+                </div>
+                <div class="ec-item">
+                  <span class="ec-label">Public STUN Pool</span>
+                  <strong id="ec-stun-count">10 public STUN</strong>
+                </div>
+                <div class="ec-item">
+                  <span class="ec-label">WebTorrent Trackers</span>
+                  <strong id="ec-tracker-count">4 public trackers</strong>
+                </div>
+                <div class="ec-item">
+                  <span class="ec-label">MQTT WebSocket Mesh</span>
+                  <strong id="ec-mqtt-count">3 public brokers</strong>
+                </div>
+                <div class="ec-item">
+                  <span class="ec-label">libp2p DHT &amp; Circuit Relay</span>
+                  <strong id="ec-libp2p-state">Enabled</strong>
+                </div>
+                <div class="ec-item">
+                  <span class="ec-label">Router UPnP / NAT-PMP</span>
+                  <strong id="ec-portmap-state">Automatic</strong>
+                </div>
+              </div>
+
+              <div class="ec-tunnel-bar">
+                <div>
+                  <strong>Optional Volunteer Gateway Quick-Tunnel (Zero Account):</strong>
+                  <span id="ec-tunnel-url" class="mono-cell">Checking cloudflared availability...</span>
+                </div>
+                <button type="button" id="ec-tunnel-btn" class="settings-btn settings-btn-secondary" style="display:none;" onclick="window.networkApi.toggleQuickTunnel()">Start Zero-Config Gateway Tunnel</button>
+              </div>
+            </div>
+
+            <div class="stats-grid">
+              <div class="stat-card">
+                <h3>Connected Peers</h3>
+                <span id="net-peers" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>Indexed Files</h3>
+                <span id="net-content" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>Active Streams</h3>
+                <span id="net-streams" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>Media Engine</h3>
+                <span id="net-p2p-mode" class="stat-value">STANDBY</span>
+              </div>
+            </div>
+
+            <div class="two-col-grid">
+              <div class="stats-section">
+                <h3>Node Identity &amp; Runtime</h3>
+                <div class="net-identity">
+                  <div class="health-row"><span>Provider Name</span><strong id="net-provider">-</strong></div>
+                  <div class="health-row"><span>Uptime</span><span id="net-uptime">-</span></div>
+                  <div class="health-row"><span>Memory RSS</span><span id="net-memory">-</span></div>
+                  <div class="health-row"><span>ICE Strategy</span><span id="net-ice-mode">AUTO</span></div>
+                  <div class="health-row"><span>Discovery Transport</span><span id="net-api" class="health-indicator health-good">Decentralized Mesh</span></div>
+                </div>
+              </div>
+
+              <div class="stats-section">
+                <h3>Active Node Roles</h3>
+                <div class="net-roles">
+                  <div class="net-role-card"><span class="net-role-icon" id="role-provider-icon">&#9679;</span><span>Media Provider</span><span id="role-provider-status" class="health-indicator health-unknown">Off</span></div>
+                  <div class="net-role-card"><span class="net-role-icon" id="role-stun-icon">&#9679;</span><span>Volunteer STUN</span><span id="role-stun-status" class="health-indicator health-unknown">Off</span></div>
+                  <div class="net-role-card"><span class="net-role-icon" id="role-turn-icon">&#9679;</span><span>Volunteer TURN</span><span id="role-turn-status" class="health-indicator health-unknown">Off</span></div>
+                  <div class="net-role-card"><span class="net-role-icon" id="role-signaling-icon">&#9679;</span><span>Signaling Gateway</span><span id="role-signaling-status" class="health-indicator health-unknown">Off</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="stats-section">
+              <h3>Active WebRTC Transport Modes</h3>
+              <div id="net-mode-bars" class="quality-bars"></div>
+            </div>
+
+            <div class="stats-section">
+              <h3>Discovered Volunteer Infrastructure Nodes</h3>
+              <div class="security-event-log">
+                <table class="security-table">
+                  <thead>
+                    <tr>
+                      <th>Role</th>
+                      <th>Endpoint URL</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="net-known-nodes-body">
+                    <tr><td colspan="3" class="table-empty-cell">Pre-bundled public STUN, WebTorrent trackers &amp; MQTT brokers active.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <p>this Output Logs below will display results of what
-        happens!</p>
+        <!-- 10. SHARED CONTENT CATALOG TAB -->
+        <input type="radio" id="tabcontent" name="mytabs">
+        <div class="tab" data-tab="tabcontent">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Shared Content Catalog</h1>
+              <p class="page-subtitle">Complete inventory of movies and TV episodes indexed by your node.</p>
+            </div>
+            <button type="button" class="settings-btn settings-btn-secondary" onclick="window.contentMgmtApi.refresh()">Refresh</button>
+          </div>
 
-      <div class="border2" style="background-color: #292929;">
-        <h2 class="mainTitleseasons">Upload File Logs</h2>
-        <div
-          style="background-color:#1e1e1e;margin-top:0rem;width:100%;height:600px;overflow:scroll;overflow-y:scroll;overflow-x:hidden;">
-          <ul id="activeFilesList" class="homeList" style="font-weight: 150; font-size: 125%;">
-          </ul>
+          <div class="stats-dashboard">
+            <div class="stats-grid">
+              <div class="stat-card">
+                <h3>Total Files</h3>
+                <span id="cm-total" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>Movies</h3>
+                <span id="cm-movies" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>TV Episodes</h3>
+                <span id="cm-tv" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>Total Size</h3>
+                <span id="cm-size" class="stat-value">0 B</span>
+              </div>
+            </div>
+
+            <div class="stats-section">
+              <div class="panel-header-inline">
+                <h3>Indexed Files</h3>
+                <input type="text" id="cm-search" class="settings-input" placeholder="Filter by title or TMDB ID..." style="max-width:320px;" oninput="window.contentMgmtApi.filter(this.value)">
+              </div>
+              <div class="security-event-log" style="max-height:560px;">
+                <table class="security-table" id="cm-table">
+                  <thead>
+                    <tr>
+                      <th>Type</th>
+                      <th>Title</th>
+                      <th>TMDB ID</th>
+                      <th>Quality</th>
+                      <th>Size</th>
+                      <th>Disk Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cm-tbody">
+                    <tr><td colspan="6" class="table-empty-cell">Loading catalog...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div id="recommendedcontainer" class="containerofCards2">
-        <h2 class="mainTitleseasons">Recommended</h2>
-        <ul id="listofrecommended" class="cards">
-        </ul>
-      </div>
+        <!-- 11. CONNECTION LOG TAB -->
+        <input type="radio" id="tabconnlog" name="mytabs">
+        <div class="tab" data-tab="tabconnlog">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Peer Connection Activity</h1>
+              <p class="page-subtitle">Real-time WebRTC data-channel handshakes and P2P media transfers.</p>
+            </div>
+            <button type="button" class="settings-btn settings-btn-secondary" onclick="window.connLogApi.refresh()">Refresh</button>
+          </div>
 
-      <section id="suggestedcontainer" class="containerofCards2">
-        <h2 class="mainTitleseasons">Similar</h2>
-        <ul id="listofsuggested" class="cards">
-        </ul>
-      </section>
+          <div class="stats-dashboard">
+            <div class="stats-grid">
+              <div class="stat-card">
+                <h3>Total Events</h3>
+                <span id="cl-total" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>WebRTC</h3>
+                <span id="cl-webrtc" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>Signaling WS</h3>
+                <span id="cl-ws" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>Media Streams</h3>
+                <span id="cl-streams" class="stat-value">0</span>
+              </div>
+            </div>
 
+            <div class="stats-section">
+              <div class="panel-header-inline">
+                <h3>Recent Peer Events</h3>
+                <select id="cl-filter" class="settings-input" style="width:180px;" onchange="window.connLogApi.filter(this.value)">
+                  <option value="all">All Transports</option>
+                  <option value="webrtc">WebRTC</option>
+                  <option value="websocket">WebSocket</option>
+                  <option value="stream">Streams</option>
+                </select>
+              </div>
+              <div class="security-event-log" style="max-height:560px;">
+                <table class="security-table" id="cl-table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Transport</th>
+                      <th>Action</th>
+                      <th>Peer</th>
+                      <th>Details</th>
+                      <th>Bytes</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cl-tbody">
+                    <tr><td colspan="6" class="table-empty-cell">No peer connections logged yet</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 12. STATISTICS & BACKUP TAB -->
+        <input type="radio" id="tabstats" name="mytabs">
+        <div class="tab" data-tab="tabstats">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Library Analytics &amp; Backup</h1>
+              <p class="page-subtitle">SQLite library statistics, container header verification, and one-click backups.</p>
+            </div>
+          </div>
+
+          <div class="stats-dashboard">
+            <div class="stats-grid">
+              <div class="stat-card">
+                <h3>Movies</h3>
+                <span id="stat-total-movies" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>TV Series</h3>
+                <span id="stat-total-tv" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>Indexed Files</h3>
+                <span id="stat-total-files" class="stat-value">0</span>
+              </div>
+              <div class="stat-card">
+                <h3>Unique Releases</h3>
+                <span id="stat-unique-content" class="stat-value">0</span>
+              </div>
+            </div>
+
+            <div class="stats-section">
+              <h3>Quality Distribution</h3>
+              <div id="quality-distribution" class="quality-bars"></div>
+            </div>
+
+            <div class="two-col-grid">
+              <div class="stats-section">
+                <h3>Media File Integrity Verification</h3>
+                <p class="muted-note">Scans every registered file on disk and verifies MP4/MKV/WebM/AVI container signatures.</p>
+                <button type="button" id="btn-integrity-check" class="settings-btn" onclick="window.statsApi.runIntegrityCheck()">Run Full Integrity Scan</button>
+                <div id="integrity-results" class="integrity-results" style="display:none;">
+                  <div id="integrity-summary" class="integrity-summary"></div>
+                  <ul id="integrity-list" class="manage-path-list"></ul>
+                </div>
+              </div>
+
+              <div class="stats-section">
+                <h3>SQLite Database Backup</h3>
+                <p class="muted-note">Create a timestamped snapshot of your local catalog database or restore the latest snapshot.</p>
+                <div class="header-btn-group">
+                  <button type="button" id="btn-db-export" class="settings-btn" onclick="window.statsApi.exportDatabase()">Export Snapshot</button>
+                  <button type="button" id="btn-db-import" class="settings-btn settings-btn-secondary" onclick="window.statsApi.importDatabase()">Restore Latest</button>
+                </div>
+                <div id="backup-status" class="backup-status"></div>
+              </div>
+            </div>
+
+            <div class="stats-section">
+              <h3>Activity Feed</h3>
+              <div id="notification-history" class="notification-history"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 13. SETTINGS TAB -->
+        <input type="radio" id="tabsettings" name="mytabs">
+        <div class="tab" data-tab="tabsettings">
+          <div class="page-header">
+            <div>
+              <h1 class="mainTitle">Node &amp; Studio Settings</h1>
+              <p class="page-subtitle">Configure active decentralized services, volunteer relays, bandwidth guards, and studio theme.</p>
+            </div>
+            <div class="header-btn-group">
+              <button type="button" class="settings-btn" onclick="window.settingsApi.saveSettings()">Save Settings</button>
+              <button type="button" class="settings-btn settings-btn-secondary" onclick="window.settingsApi.resetSettings()">Reset Defaults</button>
+            </div>
+          </div>
+
+          <div class="settings-container">
+            <div class="settings-group">
+              <h3>Active Services (Live Toggles)</h3>
+              <div class="settings-field settings-field-row">
+                <div>
+                  <label for="service-media">Media Provider (Movies &amp; TV)</label>
+                  <div class="field-hint">Publishes your indexed library to viewers over WebRTC data channels.</div>
+                </div>
+                <input type="checkbox" id="service-media" class="settings-checkbox" onchange="window.servicesApi.set('media', this.checked)">
+              </div>
+              <div class="settings-field settings-field-row">
+                <div>
+                  <label for="service-webrtc">WebRTC P2P Engine</label>
+                  <div class="field-hint">Encrypted peer-to-peer chunk transport with automatic STUN/TURN fallback.</div>
+                </div>
+                <input type="checkbox" id="service-webrtc" class="settings-checkbox" onchange="window.servicesApi.set('webrtc', this.checked)">
+              </div>
+              <div class="settings-field settings-field-row">
+                <div>
+                  <label for="service-signaling">Volunteer WebSocket Signaling Gateway</label>
+                  <div class="field-hint">Helps peers exchange SDP offers when you have an open port or Quick-Tunnel.</div>
+                </div>
+                <input type="checkbox" id="service-signaling" class="settings-checkbox" onchange="window.servicesApi.set('signaling', this.checked)">
+              </div>
+              <div class="settings-field settings-field-row">
+                <div>
+                  <label for="service-stun">Volunteer STUN Server</label>
+                  <div class="field-hint">Lightweight UDP address discovery service for other peers.</div>
+                </div>
+                <input type="checkbox" id="service-stun" class="settings-checkbox" onchange="window.servicesApi.set('stun', this.checked)">
+              </div>
+              <div class="settings-field settings-field-row">
+                <div>
+                  <label for="service-turn">Volunteer TURN Relay</label>
+                  <div class="field-hint">Relays encrypted media for peers behind strict symmetric NATs (uses bandwidth).</div>
+                </div>
+                <input type="checkbox" id="service-turn" class="settings-checkbox" onchange="window.servicesApi.set('turn', this.checked)">
+              </div>
+              <p id="service-summary" class="muted-note" style="margin-top:0.5rem;"></p>
+            </div>
+
+            <div class="two-col-grid">
+              <div class="settings-group">
+                <h3>Identity &amp; Discovery</h3>
+                <div class="settings-field">
+                  <label for="setting-provider-name">Node Display Name</label>
+                  <input type="text" id="setting-provider-name" class="settings-input" placeholder="Provider">
+                </div>
+                <div class="settings-field">
+                  <label for="setting-ice-mode">ICE Traversal Strategy</label>
+                  <select id="setting-ice-mode" class="settings-input">
+                    <option value="auto">Auto (Direct P2P &rarr; STUN &rarr; TURN)</option>
+                    <option value="p2p">Direct LAN / P2P Only</option>
+                    <option value="stun">STUN Reflexive Only</option>
+                    <option value="turn">TURN Relay Only</option>
+                  </select>
+                </div>
+                <div class="settings-field">
+                  <label for="setting-max-files">Max Files per Batch Upload</label>
+                  <input type="number" id="setting-max-files" class="settings-input" min="1" max="100" value="20">
+                </div>
+                <div class="settings-field settings-field-row">
+                  <label for="setting-public-discovery">Advertise on Decentralized Discovery (Trackers, MQTT &amp; libp2p)</label>
+                  <input type="checkbox" id="setting-public-discovery" class="settings-checkbox">
+                </div>
+                <div class="settings-field settings-field-row">
+                  <label for="setting-port-mapping">Automatic Router Port Mapping (UPnP + NAT-PMP)</label>
+                  <input type="checkbox" id="setting-port-mapping" class="settings-checkbox">
+                </div>
+              </div>
+
+              <div class="settings-group">
+                <h3>Bandwidth &amp; Peer Caps</h3>
+                <div class="settings-field">
+                  <label for="setting-per-peer-limit">Per-Peer Upload Cap (MB/s, 0 = unlimited)</label>
+                  <input type="number" id="setting-per-peer-limit" class="settings-input" min="0" max="1000" step="0.5" value="5">
+                </div>
+                <div class="settings-field">
+                  <label for="setting-total-limit">Total Upload Cap (MB/s, 0 = unlimited)</label>
+                  <input type="number" id="setting-total-limit" class="settings-input" min="0" max="10000" step="1" value="50">
+                </div>
+                <div class="settings-field">
+                  <label for="setting-max-peers">Max Concurrent WebRTC Peers</label>
+                  <input type="number" id="setting-max-peers" class="settings-input" min="1" max="100" value="15">
+                </div>
+                <div class="settings-field">
+                  <label for="setting-queue-size">Connection Queue Depth</label>
+                  <input type="number" id="setting-queue-size" class="settings-input" min="0" max="50" value="5">
+                </div>
+                <div class="settings-field">
+                  <label for="setting-theme">Studio Theme</label>
+                  <select id="setting-theme" class="settings-input" onchange="window.settingsApi.setTheme(this.value)">
+                    <option value="dark">Cinema Slate (Dark)</option>
+                    <option value="midnight">Deep Navy (Midnight)</option>
+                    <option value="light">Daylight Studio (Light)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="two-col-grid">
+              <div class="settings-group">
+                <h3>Volunteer Infrastructure Ports (Advanced)</h3>
+                <div class="settings-field">
+                  <label for="setting-public-address">Public IP or Hostname (Auto-detected via STUN if blank)</label>
+                  <input id="setting-public-address" class="settings-input" type="text" placeholder="Auto-detected via public STUN">
+                </div>
+                <div class="settings-field">
+                  <label for="setting-gateway-url">Public Signaling Tunnel URL (Optional wss://)</label>
+                  <input id="setting-gateway-url" class="settings-input" type="text" placeholder="wss://your-tunnel.trycloudflare.com">
+                </div>
+                <div class="settings-field">
+                  <label for="setting-seed-gateways">Additional Seed Gateways (One wss:// per line)</label>
+                  <textarea id="setting-seed-gateways" class="settings-input" rows="2" placeholder="wss://volunteer-gateway.example"></textarea>
+                </div>
+                <div class="three-col-subgrid">
+                  <div class="settings-field">
+                    <label for="setting-signaling-port">Gateway TCP</label>
+                    <input id="setting-signaling-port" class="settings-input" type="number" min="1" max="65535">
+                  </div>
+                  <div class="settings-field">
+                    <label for="setting-stun-port">STUN UDP</label>
+                    <input id="setting-stun-port" class="settings-input" type="number" min="1" max="65535">
+                  </div>
+                  <div class="settings-field">
+                    <label for="setting-turn-port">TURN UDP</label>
+                    <input id="setting-turn-port" class="settings-input" type="number" min="1" max="65535">
+                  </div>
+                </div>
+                <div class="settings-field">
+                  <label for="setting-turn-limit">TURN Relay Cap per Session (MB/s)</label>
+                  <input id="setting-turn-limit" class="settings-input" type="number" min="1" max="100">
+                </div>
+                <div class="settings-field settings-field-row">
+                  <label for="setting-turn-advertise">Advertise Volunteer TURN Relay to Peers</label>
+                  <input type="checkbox" id="setting-turn-advertise" class="settings-checkbox">
+                </div>
+              </div>
+
+              <div class="settings-group">
+                <h3>Startup, Legacy &amp; Health</h3>
+                <div class="settings-field settings-field-row">
+                  <label for="setting-media-autostart">Auto-start Decentralized Media Sharing on Launch</label>
+                  <input type="checkbox" id="setting-media-autostart" class="settings-checkbox">
+                </div>
+                <div class="settings-field settings-field-row">
+                  <label for="setting-notifications">Desktop System Notifications</label>
+                  <input type="checkbox" id="setting-notifications" class="settings-checkbox">
+                </div>
+                <div class="settings-field">
+                  <label for="setting-gateway">Optional Legacy Gateway URL (Blank = Pure Decentralized P2P)</label>
+                  <input type="text" id="setting-gateway" class="settings-input" placeholder="Leave blank for pure decentralized P2P">
+                </div>
+                <div class="settings-field settings-field-row">
+                  <label for="setting-auto-connect">Connect Optional Legacy Gateway on Launch</label>
+                  <input type="checkbox" id="setting-auto-connect" class="settings-checkbox">
+                </div>
+
+                <div class="health-monitor" style="margin-top:0.75rem;">
+                  <div class="health-row"><span>Discovery Mode</span><span id="health-gateway" class="health-indicator health-good">Pure Decentralized</span></div>
+                  <div class="health-row"><span>P2P Service</span><span id="health-p2p" class="health-indicator health-unknown">Standby</span></div>
+                  <div class="health-row"><span>TMDB Metadata API</span><span id="health-tmdb" class="health-indicator health-unknown">Unchecked</span></div>
+                  <div class="health-row"><span>Local SQLite DB</span><span id="health-db" class="health-indicator health-unknown">Unchecked</span></div>
+                </div>
+                <button type="button" class="settings-btn settings-btn-secondary" onclick="window.settingsApi.checkHealth()" style="margin-top:0.75rem;">Run Health Diagnostics</button>
+              </div>
+            </div>
+
+            <div class="settings-actions">
+              <button type="button" class="settings-btn" onclick="window.settingsApi.saveSettings()">Save &amp; Apply Settings</button>
+              <button type="button" class="settings-btn settings-btn-secondary" onclick="window.settingsApi.resetSettings()">Reset to Defaults</button>
+            </div>
+
+            <div class="two-col-grid">
+              <div class="settings-group">
+                <h3>Runtime Configuration Summary</h3>
+                <div class="stat-cards">
+                  <div class="stat-card"><div class="stat-label">Roles</div><div class="stat-value" id="si-roles">-</div></div>
+                  <div class="stat-card"><div class="stat-label">Bandwidth</div><div class="stat-value" id="si-bandwidth">-</div></div>
+                  <div class="stat-card"><div class="stat-label">Local API Port</div><div class="stat-value" id="si-port">-</div></div>
+                  <div class="stat-card"><div class="stat-label">ICE Mode</div><div class="stat-value" id="si-ice">-</div></div>
+                  <div class="stat-card"><div class="stat-label">Integrity Scan</div><div class="stat-value" id="si-scan-interval">-</div></div>
+                  <div class="stat-card"><div class="stat-label">Update Poll</div><div class="stat-value" id="si-update-interval">-</div></div>
+                </div>
+              </div>
+
+              <div class="settings-group">
+                <h3>Application Updates</h3>
+                <div class="stat-cards">
+                  <div class="stat-card"><div class="stat-label">Current</div><div class="stat-value" id="upd-current">-</div></div>
+                  <div class="stat-card"><div class="stat-label">Latest</div><div class="stat-value" id="upd-latest">-</div></div>
+                  <div class="stat-card"><div class="stat-label">Status</div><div class="stat-value" id="upd-badge">-</div></div>
+                  <div class="stat-card"><div class="stat-label">Watcher</div><div class="stat-value" id="upd-checking">-</div></div>
+                </div>
+                <button type="button" class="settings-btn settings-btn-secondary" id="upd-check-btn" onclick="window.updaterApi.checkNow()" style="margin-top:0.75rem;">Check Now</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </main>
     </div>
-    <!-- END of The Add File Tab -->
-
   </div>
 
-    <!-- Beginning of Security Tab -->
-    <input type="radio" id="tabsecurity" name="mytabs">
-    <label class="tagSelector" for="tabsecurity" id="tabsecuritylabel" onclick="window.securityApi.startAutoRefresh()"><b>Security</b></label>
-    <div class="tab">
-      <h2 class="mainTitle">Security Dashboard</h2>
-      <div class="stats-dashboard">
-        <div class="security-status-bar">
-          <span id="security-pkg-status" class="security-badge security-badge-unknown">Checking...</span>
-          <span id="security-last-refresh" class="security-refresh-time"></span>
-          <button class="settings-btn" onclick="window.securityApi.refresh()" style="margin-left:auto;padding:0.4em 1em;font-size:0.85rem;">Refresh</button>
-        </div>
-
-        <div class="stats-grid">
-          <div class="stat-card">
-            <h3>Total Events</h3>
-            <span id="sec-total-events" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>Violations</h3>
-            <span id="sec-violations" class="stat-value sec-violations">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>Streams</h3>
-            <span id="sec-streams" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>Connections</h3>
-            <span id="sec-connections" class="stat-value">0</span>
-          </div>
-        </div>
-
-        <div class="stats-section">
-          <h3>File Integrity Scanner</h3>
-          <div class="stat-cards">
-            <div class="stat-card">
-              <h3>Scanner</h3>
-              <span id="sec-integrity-status" class="stat-value">-</span>
-            </div>
-            <div class="stat-card">
-              <h3>Files Scanned</h3>
-              <span id="sec-integrity-scanned" class="stat-value">0</span>
-            </div>
-            <div class="stat-card">
-              <h3>Malformed Removed</h3>
-              <span id="sec-integrity-removed" class="stat-value sec-violations">0</span>
-            </div>
-            <div class="stat-card">
-              <h3>Last Scan</h3>
-              <span id="sec-integrity-last" class="stat-value" style="font-size:0.9em;">Never</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="stats-section">
-          <h3>Peer Authentication</h3>
-          <div class="stat-cards">
-            <div class="stat-card">
-              <h3>Node Fingerprint</h3>
-              <span id="sec-auth-fingerprint" class="stat-value" style="font-size:0.8em;font-family:monospace;">-</span>
-            </div>
-            <div class="stat-card">
-              <h3>Authenticated Peers</h3>
-              <span id="sec-auth-peers-count" class="stat-value">0</span>
-            </div>
-            <div class="stat-card">
-              <h3>Handshakes OK</h3>
-              <span id="sec-auth-success" class="stat-value">0</span>
-            </div>
-            <div class="stat-card">
-              <h3>Handshakes Failed</h3>
-              <span id="sec-auth-failure" class="stat-value sec-violations">0</span>
-            </div>
-          </div>
-          <div id="sec-auth-peer-list" style="margin-top:0.5em;"></div>
-        </div>
-
-        <div class="stats-section">
-          <h3>Events by Category</h3>
-          <div id="sec-category-bars" class="quality-bars"></div>
-        </div>
-
-        <div class="stats-section">
-          <h3>Events by Action</h3>
-          <div id="sec-action-bars" class="quality-bars"></div>
-        </div>
-
-        <div class="stats-section">
-          <h3>Recent Security Events</h3>
-          <div class="security-event-log">
-            <table id="sec-event-table" class="security-table">
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Category</th>
-                  <th>Action</th>
-                  <th>Details</th>
-                </tr>
-              </thead>
-              <tbody id="sec-event-body">
-                <tr><td colspan="4" style="color:#888;text-align:center;">No events yet</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="stats-section">
-          <h3>Decentralized Moderation &amp; Administration</h3>
-          <p style="color:#aaa;font-size:0.9rem;">All moderation actions are cryptographically signed by your node and synced peer-to-peer without any central gateway.</p>
-          <div style="margin-bottom:0.75em;font-size:0.9rem;">
-            <strong>Node Admin Fingerprint:</strong> <code id="mod-node-fp">—</code>
-            <button class="settings-btn" style="margin-left:1em;padding:0.3em 0.8em;font-size:0.8rem;" onclick="window.moderationApi && window.moderationApi.getState().then(s => { const el = document.getElementById('mod-node-fp'); if (el) el.textContent = s.fingerprint || '—'; const b = document.getElementById('mod-summary'); if (b) b.textContent = 'Banned peers: ' + s.bannedPeers.length + ' · Blocked content: ' + s.blockedContent.length + ' · Flagged nodes: ' + s.blockedNodes.length + ' · Open reports: ' + s.reports.length + ' · Trusted moderators: ' + s.moderators.length; })">Refresh Moderation</button>
-          </div>
-          <div id="mod-summary" style="color:#ccc;font-size:0.85rem;margin-bottom:0.75em;">Click Refresh Moderation to load decentralized policy state.</div>
-          <div style="display:flex;gap:0.5em;flex-wrap:wrap;margin-bottom:0.5em;">
-            <input type="text" id="mod-ban-peer-id" class="settings-input" placeholder="Peer ID to ban" style="flex:1;min-width:180px;">
-            <input type="text" id="mod-ban-reason" class="settings-input" placeholder="Reason" style="flex:1;min-width:140px;">
-            <button class="settings-btn" onclick="const id=document.getElementById('mod-ban-peer-id').value.trim(); const r=document.getElementById('mod-ban-reason').value.trim(); if(id && window.moderationApi) window.moderationApi.banPeer(id, r || 'Banned by admin').then(() => alert('Peer banned (signed & gossiped)'));">Ban Peer</button>
-          </div>
-          <div style="display:flex;gap:0.5em;flex-wrap:wrap;">
-            <input type="text" id="mod-block-content-key" class="settings-input" placeholder="Content key (e.g. movie:603)" style="flex:1;min-width:180px;">
-            <input type="text" id="mod-block-reason" class="settings-input" placeholder="Reason" style="flex:1;min-width:140px;">
-            <button class="settings-btn" onclick="const k=document.getElementById('mod-block-content-key').value.trim(); const r=document.getElementById('mod-block-reason').value.trim(); if(k && window.moderationApi) window.moderationApi.blockContent(k, r || 'Blocked by admin').then(() => alert('Content blocked (signed & gossiped)'));">Block Content</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <!-- End of Security Tab -->
-
-    <!-- Beginning of Network Overview Tab -->
-    <input type="radio" id="tabnetwork" name="mytabs">
-    <label class="tagSelector" for="tabnetwork" id="tabnetworklabel" onclick="window.networkApi.refresh()"><b>Network</b></label>
-    <div class="tab">
-      <h2 class="mainTitle">Network Overview</h2>
-      <div class="stats-dashboard">
-        <div class="stats-section">
-          <h3>Node Identity</h3>
-          <div class="net-identity">
-            <div class="health-row"><span>Provider Name</span><span id="net-provider" class="stat-value" style="font-size:1.2em;">-</span></div>
-            <div class="health-row"><span>Uptime</span><span id="net-uptime">-</span></div>
-            <div class="health-row"><span>Memory Usage</span><span id="net-memory">-</span></div>
-            <div class="health-row"><span>ICE Mode</span><span id="net-ice-mode">-</span></div>
-            <div class="health-row"><span>Gateway Connected</span><span id="net-api" class="health-indicator health-unknown">-</span></div>
-          </div>
-        </div>
-
-        <div class="stats-section">
-          <h3>Active Roles</h3>
-          <div class="net-roles">
-            <div class="net-role-card"><span class="net-role-icon" id="role-provider-icon">&#9679;</span><span>Provider</span><span id="role-provider-status" class="health-indicator health-unknown">Off</span></div>
-            <div class="net-role-card"><span class="net-role-icon" id="role-stun-icon">&#9679;</span><span>STUN</span><span id="role-stun-status" class="health-indicator health-unknown">Off</span></div>
-            <div class="net-role-card"><span class="net-role-icon" id="role-turn-icon">&#9679;</span><span>TURN</span><span id="role-turn-status" class="health-indicator health-unknown">Off</span></div>
-            <div class="net-role-card"><span class="net-role-icon" id="role-signaling-icon">&#9679;</span><span>Signaling</span><span id="role-signaling-status" class="health-indicator health-unknown">Off</span></div>
-          </div>
-        </div>
-
-        <div class="stats-grid">
-          <div class="stat-card">
-            <h3>Peers</h3>
-            <span id="net-peers" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>Content Files</h3>
-            <span id="net-content" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>Active Streams</h3>
-            <span id="net-streams" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>P2P Mode</h3>
-            <span id="net-p2p-mode" class="stat-value" style="font-size:1.5em;">-</span>
-          </div>
-        </div>
-
-        <div class="stats-section">
-          <h3>Connection Modes</h3>
-          <div id="net-mode-bars" class="quality-bars"></div>
-        </div>
-      </div>
-    </div>
-    <!-- End of Network Overview Tab -->
-
-    <!-- Beginning of Content Management Tab -->
-    <input type="radio" id="tabcontent" name="mytabs">
-    <label class="tagSelector" for="tabcontent" id="tabcontentlabel" onclick="window.contentMgmtApi.refresh()"><b>Content</b></label>
-    <div class="tab">
-      <h2 class="mainTitle">Content Management</h2>
-      <div class="stats-dashboard">
-        <div class="stats-grid">
-          <div class="stat-card">
-            <h3>Total Files</h3>
-            <span id="cm-total" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>Movies</h3>
-            <span id="cm-movies" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>TV Episodes</h3>
-            <span id="cm-tv" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>Total Size</h3>
-            <span id="cm-size" class="stat-value" style="font-size:1.5em;">0 B</span>
-          </div>
-        </div>
-
-        <div class="stats-section">
-          <h3>Content Library</h3>
-          <div style="margin-bottom:0.8em;">
-            <input type="text" id="cm-search" class="settings-input" placeholder="Search by name or TMDB ID..." style="width:100%;max-width:400px;" oninput="window.contentMgmtApi.filter(this.value)">
-          </div>
-          <div class="security-event-log" style="max-height:600px;">
-            <table class="security-table" id="cm-table">
-              <thead>
-                <tr>
-                  <th>Type</th>
-                  <th>Name</th>
-                  <th>TMDB ID</th>
-                  <th>Quality</th>
-                  <th>Size</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="cm-tbody">
-                <tr><td colspan="6" style="color:#888;text-align:center;">Loading...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-    <!-- End of Content Management Tab -->
-
-    <!-- Beginning of Connection Log Tab -->
-    <input type="radio" id="tabconnlog" name="mytabs">
-    <label class="tagSelector" for="tabconnlog" id="tabconnloglabel" onclick="window.connLogApi.refresh()"><b>Connections</b></label>
-    <div class="tab">
-      <h2 class="mainTitle">Connection Log</h2>
-      <div class="stats-dashboard">
-        <div class="stats-grid">
-          <div class="stat-card">
-            <h3>Total Logged</h3>
-            <span id="cl-total" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>WebRTC</h3>
-            <span id="cl-webrtc" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>WebSocket</h3>
-            <span id="cl-ws" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>Streams</h3>
-            <span id="cl-streams" class="stat-value">0</span>
-          </div>
-        </div>
-
-        <div class="stats-section">
-          <h3>Recent Connections</h3>
-          <div style="margin-bottom:0.8em;">
-            <select id="cl-filter" class="settings-input" style="width:auto;" onchange="window.connLogApi.filter(this.value)">
-              <option value="all">All Types</option>
-              <option value="webrtc">WebRTC</option>
-              <option value="websocket">WebSocket</option>
-              <option value="stream">Streams</option>
-            </select>
-            <button class="settings-btn" onclick="window.connLogApi.refresh()" style="margin-left:0.5em;">Refresh</button>
-          </div>
-          <div class="security-event-log" style="max-height:600px;">
-            <table class="security-table" id="cl-table">
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Type</th>
-                  <th>Action</th>
-                  <th>Peer</th>
-                  <th>Details</th>
-                  <th>Bytes</th>
-                </tr>
-              </thead>
-              <tbody id="cl-tbody">
-                <tr><td colspan="6" style="color:#888;text-align:center;">No connections logged yet</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-    <!-- End of Connection Log Tab -->
-
-    <!-- Beginning of Statistics Tab -->
-    <input type="radio" id="tabstats" name="mytabs">
-    <label class="tagSelector" for="tabstats" id="tabstatslabel"><b>Statistics</b></label>
-    <div class="tab">
-      <h2 class="mainTitle">Database Statistics</h2>
-      <div class="stats-dashboard">
-        <div class="stats-grid">
-          <div class="stat-card">
-            <h3>Total Movies</h3>
-            <span id="stat-total-movies" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>Total TV Shows</h3>
-            <span id="stat-total-tv" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>Total Files</h3>
-            <span id="stat-total-files" class="stat-value">0</span>
-          </div>
-          <div class="stat-card">
-            <h3>Unique Content</h3>
-            <span id="stat-unique-content" class="stat-value">0</span>
-          </div>
-        </div>
-
-        <div class="stats-section">
-          <h3>Quality Distribution</h3>
-          <div id="quality-distribution" class="quality-bars"></div>
-        </div>
-
-        <div class="stats-section">
-          <h3>File Integrity Check</h3>
-          <p>Verify that all registered file paths still exist on disk.</p>
-          <button id="btn-integrity-check" class="settings-btn" onclick="window.statsApi.runIntegrityCheck()">Run Integrity Check</button>
-          <div id="integrity-results" class="integrity-results" style="display:none;">
-            <div id="integrity-summary" class="integrity-summary"></div>
-            <ul id="integrity-list" class="homeList" style="font-weight:150;font-size:110%;max-height:400px;overflow-y:auto;background:#1e1e1e;padding:1em;"></ul>
-          </div>
-        </div>
-
-        <div class="stats-section">
-          <h3>Database Backup</h3>
-          <p>Export or import your database for safekeeping.</p>
-          <button id="btn-db-export" class="settings-btn" onclick="window.statsApi.exportDatabase()">Export Database</button>
-          <button id="btn-db-import" class="settings-btn settings-btn-secondary" onclick="window.statsApi.importDatabase()">Import Database</button>
-          <span id="backup-status" class="backup-status"></span>
-        </div>
-
-        <div class="stats-section">
-          <h3>Notification History</h3>
-          <div id="notification-history" class="notification-history">
-            <p style="color:#888;">No notifications yet.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-    <!-- End of Statistics Tab -->
-
-    <!-- Beginning of Settings Tab -->
-    <input type="radio" id="tabsettings" name="mytabs">
-    <label class="tagSelector" for="tabsettings" id="tabsettingslabel"><b>Settings</b></label>
-    <div class="tab">
-      <h2 class="mainTitle">Settings</h2>
-      <div class="settings-container">
-        <div class="settings-group">
-          <h3>Connection</h3>
-          <div class="settings-field">
-            <label for="setting-gateway">Optional Legacy Gateway URL (blank = pure P2P)</label>
-            <input type="text" id="setting-gateway" class="settings-input" placeholder="Optional wss://volunteer-gateway.example (not required)">
-          </div>
-          <div class="settings-field">
-            <label for="setting-provider-name">Provider Username</label>
-            <input type="text" id="setting-provider-name" class="settings-input" placeholder="Provider">
-          </div>
-          <div class="settings-field">
-            <label for="setting-auto-connect">Auto-connect on startup</label>
-            <input type="checkbox" id="setting-auto-connect" class="settings-checkbox">
-          </div>
-        </div>
-
-        <div class="settings-group">
-          <h3>Content</h3>
-          <div class="settings-field">
-            <label for="setting-max-files">Max files per drag-and-drop</label>
-            <input type="number" id="setting-max-files" class="settings-input" min="1" max="100" value="20">
-          </div>
-          <div class="settings-field">
-            <label for="setting-ice-mode">ICE Mode</label>
-            <select id="setting-ice-mode" class="settings-input">
-              <option value="auto">Auto (P2P > STUN > TURN)</option>
-              <option value="p2p">P2P Only</option>
-              <option value="stun">STUN Only</option>
-              <option value="turn">TURN Only</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="settings-group">
-          <h3>Bandwidth</h3>
-          <div class="settings-field">
-            <label for="setting-per-peer-limit">Per-peer upload limit (MB/s, 0 = unlimited)</label>
-            <input type="number" id="setting-per-peer-limit" class="settings-input" min="0" max="1000" step="0.5" value="5">
-          </div>
-          <div class="settings-field">
-            <label for="setting-total-limit">Total upload limit (MB/s, 0 = unlimited)</label>
-            <input type="number" id="setting-total-limit" class="settings-input" min="0" max="10000" step="1" value="50">
-          </div>
-          <div class="settings-field">
-            <label for="setting-max-peers">Maximum concurrent peers</label>
-            <input type="number" id="setting-max-peers" class="settings-input" min="1" max="100" value="10">
-          </div>
-          <div class="settings-field">
-            <label for="setting-queue-size">Connection queue size</label>
-            <input type="number" id="setting-queue-size" class="settings-input" min="0" max="50" value="5">
-          </div>
-        </div>
-
-        <div class="settings-group">
-          <h3>Appearance</h3>
-          <div class="settings-field">
-            <label for="setting-theme">Theme</label>
-            <select id="setting-theme" class="settings-input" onchange="window.settingsApi.setTheme(this.value)">
-              <option value="dark">Dark</option>
-              <option value="light">Light</option>
-              <option value="purple">Purple</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="settings-group">
-          <h3>Connection Health</h3>
-          <div class="health-monitor">
-            <div class="health-row">
-              <span>Gateway Connection</span>
-              <span id="health-gateway" class="health-indicator health-unknown">Unknown</span>
-            </div>
-            <div class="health-row">
-              <span>P2P Service</span>
-              <span id="health-p2p" class="health-indicator health-unknown">Unknown</span>
-            </div>
-            <div class="health-row">
-              <span>TMDB API</span>
-              <span id="health-tmdb" class="health-indicator health-unknown">Unknown</span>
-            </div>
-            <div class="health-row">
-              <span>Database</span>
-              <span id="health-db" class="health-indicator health-unknown">Unknown</span>
-            </div>
-          </div>
-          <button class="settings-btn" onclick="window.settingsApi.checkHealth()" style="margin-top:1em;">Check Health</button>
-        </div>
-
-        <div class="settings-group">
-          <h3>Providing now</h3>
-          <div class="settings-field">
-            <label for="service-media">Media provider (movies &amp; TV)</label>
-            <input type="checkbox" id="service-media" class="settings-checkbox" onchange="window.servicesApi.set('media', this.checked)">
-          </div>
-          <div class="settings-field">
-            <label for="service-webrtc">WebRTC connections</label>
-            <input type="checkbox" id="service-webrtc" class="settings-checkbox" onchange="window.servicesApi.set('webrtc', this.checked)">
-          </div>
-          <div class="settings-field">
-            <label for="service-signaling">WebSocket gateway</label>
-            <input type="checkbox" id="service-signaling" class="settings-checkbox" onchange="window.servicesApi.set('signaling', this.checked)">
-          </div>
-          <div class="settings-field">
-            <label for="service-stun">STUN server</label>
-            <input type="checkbox" id="service-stun" class="settings-checkbox" onchange="window.servicesApi.set('stun', this.checked)">
-          </div>
-          <div class="settings-field">
-            <label for="service-turn">TURN relay (uses your bandwidth)</label>
-            <input type="checkbox" id="service-turn" class="settings-checkbox" onchange="window.servicesApi.set('turn', this.checked)">
-          </div>
-          <p id="service-summary"></p>
-        </div>
-
-        <div class="settings-group">
-          <h3>Network provider</h3>
-          <div class="settings-field">
-            <label for="setting-public-address">Public IP or domain</label>
-            <input id="setting-public-address" class="settings-input" type="text" placeholder="found automatically if empty">
-          </div>
-          <div class="settings-field">
-            <label for="setting-gateway-url">Gateway tunnel address (optional)</label>
-            <input id="setting-gateway-url" class="settings-input" type="text" placeholder="wss://your-tunnel.example">
-          </div>
-          <div class="settings-field">
-            <label for="setting-public-discovery">Findable on the public network (shows your IP to peers)</label>
-            <input type="checkbox" id="setting-public-discovery" class="settings-checkbox">
-          </div>
-          <div class="settings-field">
-            <label for="setting-port-mapping">Open router ports automatically (UPnP)</label>
-            <input type="checkbox" id="setting-port-mapping" class="settings-checkbox">
-          </div>
-          <div class="settings-field">
-            <label for="setting-seed-gateways">Other gateways (one per line)</label>
-            <textarea id="setting-seed-gateways" class="settings-input" rows="3" placeholder="wss://gateway.example"></textarea>
-          </div>
-          <div class="settings-field">
-            <label for="setting-signaling-port">Gateway port (TCP)</label>
-            <input id="setting-signaling-port" class="settings-input" type="number" min="1" max="65535">
-          </div>
-          <div class="settings-field">
-            <label for="setting-stun-port">STUN port (UDP)</label>
-            <input id="setting-stun-port" class="settings-input" type="number" min="1" max="65535">
-          </div>
-          <div class="settings-field">
-            <label for="setting-turn-port">TURN port (UDP)</label>
-            <input id="setting-turn-port" class="settings-input" type="number" min="1" max="65535">
-          </div>
-          <div class="settings-field">
-            <label for="setting-turn-limit">TURN limit per connection (MB/s)</label>
-            <input id="setting-turn-limit" class="settings-input" type="number" min="1" max="100">
-          </div>
-          <div class="settings-field">
-            <label for="setting-turn-advertise">List my TURN relay so others can use it</label>
-            <input type="checkbox" id="setting-turn-advertise" class="settings-checkbox">
-          </div>
-        </div>
-
-        <div class="settings-group">
-          <h3>Startup and notifications</h3>
-          <div class="settings-field">
-            <label for="setting-media-autostart">Start media provider on launch</label>
-            <input type="checkbox" id="setting-media-autostart" class="settings-checkbox">
-          </div>
-          <div class="settings-field">
-            <label for="setting-notifications">Desktop notifications</label>
-            <input type="checkbox" id="setting-notifications" class="settings-checkbox">
-          </div>
-        </div>
-
-        <div class="settings-actions">
-          <button class="settings-btn" onclick="window.settingsApi.saveSettings()">Save Settings</button>
-          <button class="settings-btn settings-btn-secondary" onclick="window.settingsApi.resetSettings()">Reset to Defaults</button>
-        </div>
-
-        <h3 class="sec-subtitle" style="margin-top:24px;">System Info</h3>
-        <div class="stat-cards">
-          <div class="stat-card"><div class="stat-label">Node Roles</div><div class="stat-value" id="si-roles">-</div></div>
-          <div class="stat-card"><div class="stat-label">Bandwidth Limit</div><div class="stat-value" id="si-bandwidth">-</div></div>
-          <div class="stat-card"><div class="stat-label">HTTP Port</div><div class="stat-value" id="si-port">-</div></div>
-          <div class="stat-card"><div class="stat-label">ICE Mode</div><div class="stat-value" id="si-ice">-</div></div>
-          <div class="stat-card"><div class="stat-label">Scan Interval</div><div class="stat-value" id="si-scan-interval">-</div></div>
-          <div class="stat-card"><div class="stat-label">Update Check</div><div class="stat-value" id="si-update-interval">-</div></div>
-        </div>
-
-        <h3 class="sec-subtitle" style="margin-top:24px;">Updates</h3>
-        <div class="stat-cards">
-          <div class="stat-card"><div class="stat-label">Current Version</div><div class="stat-value" id="upd-current">-</div></div>
-          <div class="stat-card"><div class="stat-label">Latest Version</div><div class="stat-value" id="upd-latest">-</div></div>
-          <div class="stat-card"><div class="stat-label">Status</div><div class="stat-value" id="upd-badge">-</div></div>
-          <div class="stat-card"><div class="stat-label">Checking</div><div class="stat-value" id="upd-checking">-</div></div>
-        </div>
-        <div style="margin-top:12px;">
-          <button class="settings-btn" id="upd-check-btn" onclick="window.updaterApi.checkNow()">Check Now</button>
-        </div>
-      </div>
-    </div>
-    <!-- End of Settings Tab -->
-
-  </div>
-  <strong id="counter">0</strong>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <strong id="counter" style="display:none;">0</strong>
 </body>
-
-
-<footer>
-  <p class="footerClass footerClassTop"> This website does not host any of the files listed or previewed or viewied on
-    our site. So we
-    are not liable for any copyright files please reach out to the file providers if you have any issues!</p>
-
-
-
-
-  <img class="footerClassImg" src="assets/footers/banner.png">
-  <p class="footerClass">
-  <div class="footerTitle">&copy; 2024 DBlockbuster
-    <div> <a href="https://github.com/shatoshinakamoto/dblockbuster-electron-app"
-        style="color:rgba(159, 71, 241, 0.897)  ">GitHub</a>
-    </div>
-
-</footer>
 
 </html>

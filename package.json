@@ -57,6 +57,7 @@
       "gui/**/*",
       "web/**/*",
       "!web/src/**",
+      "vendor/**/*",
       "lib/**/*",
       "index.js",
       "index2.js",
