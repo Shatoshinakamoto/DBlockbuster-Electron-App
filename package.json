@@ -40,7 +40,11 @@
     "postinstall": "electron-builder install-app-deps",
     "start": "electron .",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder",
+    "dist": "electron-builder -mwl --x64 --publish never",
+    "dist:release": "electron-builder -mwl --x64 --publish always",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist:mac": "electron-builder --mac --x64 --publish never",
+    "dist:linux": "electron-builder --linux --x64 --publish never",
     "build:web": "esbuild web/src/libp2p-entry.js --bundle --minify --format=iife --legal-comments=eof --alias:node:crypto=./web/src/empty.js --alias:node:events=./web/src/events.js --alias:ws=./web/src/empty.js --outfile=web/dblockbuster-libp2p.js"
   },
   "build": {
@@ -72,8 +76,8 @@
     },
     "mac": {
       "target": [
-        "dmg",
-        "zip"
+        { "target": "dmg", "arch": "x64" },
+        { "target": "zip", "arch": "x64" }
       ],
       "icon": "build/Logo.png",
       "category": "public.app-category.entertainment"
@@ -82,13 +86,20 @@
       "category": "AudioVideo",
       "maintainer": "Shatoshinakamoto",
       "target": [
-        "AppImage"
+        { "target": "AppImage", "arch": "x64" }
       ],
       "icon": "build/Logo.png"
     },
     "win": {
-      "target": "NSIS",
+      "target": [
+        { "target": "nsis", "arch": "x64" }
+      ],
       "icon": "build/icon.ico"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "shatoshinakamoto",
+      "repo": "DBlockbuster-Electron-App"
     }
   },
   "devDependencies": {

@@ -166,11 +166,31 @@ For TV shows, add `&season=` and `&episode=` query parameters to video endpoints
 ## Building
 
 ```bash
-npm run pack    # unpacked build
-npm run dist    # distributable installer
+npm run pack     # unpacked build (no installer)
+npm run dist     # build distributable targets (Windows/macOS/Linux, x64) without publishing
 ```
 
-Supported targets: Windows (NSIS), macOS (DMG), Linux (AppImage).
+Supported targets: Windows (NSIS x64 installer), macOS (DMG + zip x64), Linux (AppImage x64).
+
+Build and publish release binaries:
+
+```bash
+# Build all supported OS targets locally (no publishing)
+npm run dist
+
+# Build one OS at a time
+npm run dist:win     # dist/*.exe + blockmap
+npm run dist:mac     # dist/*.dmg + *.zip
+npm run dist:linux   # dist/*.AppImage
+
+# Build + publish to GitHub Releases (requires GitHub credentials / repo context)
+npm run dist:release
+```
+
+The GitHub Actions workflow `.github/workflows/release.yml` builds all three OS
+targets on version tags (`v*`) and uploads the binaries to the GitHub Release
+page. Expected artifacts land in `dist/` (currently ignored by git; they are
+produced on demand and uploaded by the release workflow).
 
 ## Running as a Network Node
 

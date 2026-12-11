@@ -40,3 +40,17 @@ All notable changes to this project should be documented in this file.
   PUBLISH QoS0, PING; no persistence/retained/auth). Wired into node roles,
   tray/GUI/service toggles, service status, `/api/v1/node-roles`, and UPnP TCP
   mapping.
+
+## 2026-12-11
+### Added
+- Multi-OS Electron distributable packaging for release binaries:
+  - `npm run dist` builds all configured OS targets (Windows/macOS/Linux, x64) with `--publish never` for local/reproducible builds.
+  - Per-OS scripts: `npm run dist:win` (NSIS x64), `npm run dist:mac` (DMG+ZIP x64), `npm run dist:linux` (AppImage x64).
+  - `npm run dist:release` builds and publishes via electron-builder when run in a tagged release context with GitHub credentials.
+- GitHub Actions release workflow (`.github/workflows/release.yml`) builds Windows/macOS/Linux artifacts on version tags (`v*`) and publishes them to the GitHub Release page.
+
+### Changed
+- `package.json` build config now declares explicit cross-platform targets and a GitHub publish provider (`shatoshinakamoto/DBlockbuster-Electron-App`) for release metadata.
+
+### Security
+- Release workflow uses official GitHub actions, least-privilege `contents: write` only for the release job context, and does not log secrets. Build scripts default to `--publish never` to avoid accidental publishing from local/dev runs.

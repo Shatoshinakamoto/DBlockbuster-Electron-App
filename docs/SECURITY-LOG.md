@@ -441,3 +441,19 @@
   - `node --test test/node-roles.test.js` (7 pass)
   - `node test/integration-network-smoke.js --skip-turn` (ALL CHECKS PASSED)
   - Recommended live dependency checks (not run here): `npm audit --omit=dev`; `npx osv-scanner --lockfile=package-lock.json`
+
+## 2026-12-11 — Multi-OS release packaging and GitHub release workflow
+- **Type:** hardening + build/release supply-chain control
+- **CVE / CWE / advisory:** none known/claimed; live CVE/dependency audit not performed in this session. Addresses NIST SSDF PW.1/PW.4 (build integrity), SLSA build/release provenance intent, CWE-494 risk reduction via pinned action majors + explicit publish mode.
+- **Severity:** informational
+- **Affected:** `package.json` (scripts/build/publish), `.github/workflows/release.yml` (new), `README.md` (build docs), `docs/CHANGELOG.md`
+- **What changed:**
+  - Added explicit cross-platform electron-builder targets (Windows NSIS x64, macOS DMG+ZIP x64, Linux AppImage x64) and scripts (`dist`, `dist:win`, `dist:mac`, `dist:linux`, `dist:release`).
+  - Local/default build scripts use `--publish never`; release publishing is explicit (`dist:release` / tag workflow).
+  - Added GitHub Actions `release.yml` triggered by `v*` tags to build on Windows/macOS/Linux runners and publish release assets with `GITHUB_TOKEN`.
+- **Why it is secure now:**
+  - Explicit targets reduce ambiguous build output. `--publish never` prevents accidental artifact publication from developer machines (least privilege / fail-safe default). Workflow permissions are scoped (`contents: write`) and only used for release publication; no secrets are echoed. Native modules remain built per-runner OS/arch by electron-builder install-app-deps flow.
+- **Verification:**
+  - `node -e "require('./package.json'); console.log('JSON OK')"` (pass)
+  - `npm run dist:win -- --publish never` / local Windows packaging build produced `dist/dblockbuster-file-provider-electron Setup 1.0.0.exe` and `dist/latest.yml` (Windows target). Cross-OS macOS/Linux artifacts require macOS/Linux runners or properly provisioned cross-build environments; CI workflow covers those OS runners.
+  - Recommended: run the tag workflow on a `v*` tag and verify uploaded assets/checksums on the GitHub Release page. Run dependency checks before release: `npm audit --omit=dev`; `npx osv-scanner --lockfile=package-lock.json`.
