@@ -1,5 +1,25 @@
 # Security log
 
+## 2026-12-11 — Windows multi-OS build with platform-native module patching
+- **Type:** hardening + build infrastructure
+- **CVE / CWE / advisory:** none new; no fabricated CVE IDs. Relevant CWEs: CWE-494 (download of code without integrity check), CWE-829 (inclusion of functionality from untrusted control sphere), CWE-838 (inappropriate behavior in data structure). No live CVE scan was performed for build tooling in this session.
+- **Severity:** informational / process hardening
+- **Affected:** `scripts/build-multios-from-windows.mjs`, `package.json` (dist scripts), `.github/workflows/release.yml`, `README.md`
+- **What changed:**
+  - New cross-host build script that builds all three OS targets from Windows: electron-builder NSIS+zip for Windows; electron-builder Linux tar.gz on Windows followed by replacing the `better-sqlite3` and `@node-datachannel/*` platform packages inside the packaged `app.asar`/`app.asar.unpacked` with linux-x64 prebuilds; `@electron/packager` macOS `.app` on Windows followed by darwin-x64 prebuild replacement and symlink-preserving zip.
+  - Script resolves versions from `package-lock.json` (so prebuild URLs match the installed/locked 11.10.0/0.33.7/28.3.3), uses HTTPS-only allow-listed downloads with redirect re-check and cap, spawns without a shell, and resolves CLI paths from pinned node_modules with containment checks.
+  - Removed the non-installable Windows-only root dependencies on `@node-datachannel/linux-x64-gnu` and `@node-datachannel/darwin-x64` (npm on Windows rejects them for host os/cpu); the build script injects the correct platform packages from the npm registry instead.
+  - GitHub Actions release workflow now calls the same per-OS scripts while native runners use electron-builder directly (DMG/zip on macOS, tar.gz on Linux).
+- **Why it is secure now:**
+  - Only allow-listed hosts are contacted for downloads, redirects are capped and re-validated for HTTPS/host, and all child processes are invoked with argument arrays (no shell injection).
+  - Artifact native binaries are verified to be target-platform Mach-O (`cffaedfe`) / ELF (`7f454c46`) and to contain only the target node-datachannel platform package, so a Windows PE (`4d5a`) cannot ship in Linux/macOS artifacts (prevents incorrect-runtime and platform-confusion regressions).
+  - No secrets or credentials are embedded in artifacts or scripts; publishing uses the workflow `GITHUB_TOKEN`.
+- **Verification:**
+  - `node scripts/build-multios-from-windows.mjs linux` produces `dist/dblockbuster-file-provider-electron-1.0.0.tar.gz`; extracted asar contains ELF `better_sqlite3.node` (0x7f454c46) and only `@node-datachannel/linux-x64-gnu`.
+  - `node scripts/build-multios-from-windows.mjs mac` produces `dist/dblockbuster-file-provider-electron-1.0.0-mac-x64.zip`; extracted app.asar contains Mach-O `cffaedfe` binaries and only `@node-datachannel/darwin-x64`; symlinks preserved (Electron Framework `Versions/Current` symlinks).
+  - `node scripts/build-multios-from-windows.mjs win` produces NSIS installer + win zip.
+  - Suggested (not run here): `npm audit --omit=dev` and `npx osv-scanner --lockfile=package-lock.json` for dependency CVE checks.
+
 ## 2026-12-10 — Gateway node list discovery, no port forwarding needed
 - **Type:** hardening + functional improvement
 - **CVE / CWE / advisory:** none new; supports ASVS V5 (transport), NIST SP 800-218 PW.4.4

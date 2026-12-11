@@ -52,7 +52,7 @@ DBlockbuster is a decentralized movie and TV show providing network. The system 
 - **System Tray** — Minimises to the system tray so the provider keeps running in the background.
 - **Security Integration** — Uses `@dblockbuster/security` for content hashing, audit logging, peer handshake, and threat detection. Falls back to built-in crypto when the security package is unavailable.
 - **libp2p Peer Discovery** — Finds providers through libp2p alongside WebTorrent trackers and WebSocket gateways.
-- **Cross-Platform** — Windows (NSIS installer), macOS (DMG), Linux (AppImage).
+- **Cross-Platform** — Windows (NSIS installer), macOS (zip from Windows / DMG on native macOS), Linux (tar.gz).
 
 ## Prerequisites
 
@@ -170,27 +170,26 @@ npm run pack     # unpacked build (no installer)
 npm run dist     # build distributable targets (Windows/macOS/Linux, x64) without publishing
 ```
 
-Supported targets: Windows (NSIS x64 installer), macOS (DMG + zip x64), Linux (AppImage x64).
+Supported targets (x64): Windows NSIS installer + zip, macOS app zip (Windows cross-build) / DMG + zip (native macOS host), Linux tar.gz.
 
-Build and publish release binaries:
+From Windows, `npm run dist` builds all three OS targets locally:
 
 ```bash
-# Build all supported OS targets locally (no publishing)
+# Build all supported OS targets locally from Windows (no publishing)
 npm run dist
 
 # Build one OS at a time
-npm run dist:win     # dist/*.exe + blockmap
-npm run dist:mac     # dist/*.dmg + *.zip
-npm run dist:linux   # dist/*.AppImage
+npm run dist:win     # dist/* Setup *.exe + dist/*.zip
+npm run dist:mac     # dist/*-mac-x64.zip (packaged on Windows, darwin-x64 native modules injected)
+npm run dist:linux   # dist/*.tar.gz (built on Windows, linux-x64 native modules injected)
 
 # Build + publish to GitHub Releases (requires GitHub credentials / repo context)
 npm run dist:release
 ```
 
-The GitHub Actions workflow `.github/workflows/release.yml` builds all three OS
-targets on version tags (`v*`) and uploads the binaries to the GitHub Release
-page. Expected artifacts land in `dist/` (currently ignored by git; they are
-produced on demand and uploaded by the release workflow).
+**Cross-platform note (electron-builder constraint):** macOS code-signed DMG/zip targets require a macOS host (`electron.build/multi-platform-build` documents this limitation). On Windows this project uses `@electron/packager` to assemble the macOS `.app` and then injects the correct darwin-x64 prebuilt native modules (`better-sqlite3`, `node-datachannel`) into `app.asar`/`app.asar.unpacked` before zipping (symlinks preserved). Linux tar.gz is built on Windows and the linux-x64 native prebuilds are injected the same way. Windows builds use electron-builder NSIS+zip.
+
+The GitHub Actions workflow `.github/workflows/release.yml` builds on native runners for each OS on version tags (`v*`) and uploads the binaries to the GitHub Release page. Expected artifacts land in `dist/` (gitignored; produced on demand and uploaded by the release workflow).
 
 ## Running as a Network Node
 

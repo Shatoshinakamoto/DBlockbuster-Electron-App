@@ -40,15 +40,19 @@
     "postinstall": "electron-builder install-app-deps",
     "start": "electron .",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder -mwl --x64 --publish never",
-    "dist:release": "electron-builder -mwl --x64 --publish always",
-    "dist:win": "electron-builder --win --x64 --publish never",
-    "dist:mac": "electron-builder --mac --x64 --publish never",
-    "dist:linux": "electron-builder --linux --x64 --publish never",
+    "dist": "node scripts/build-multios-from-windows.mjs",
+    "dist:all": "node scripts/build-multios-from-windows.mjs",
+    "dist:release": "node scripts/build-multios-from-windows.mjs --release",
+    "dist:win": "electron-builder --win nsis zip --x64 --publish never",
+    "dist:mac": "node scripts/build-multios-from-windows.mjs mac",
+    "dist:linux": "node scripts/build-multios-from-windows.mjs linux",
     "build:web": "esbuild web/src/libp2p-entry.js --bundle --minify --format=iife --legal-comments=eof --alias:node:crypto=./web/src/empty.js --alias:node:events=./web/src/events.js --alias:ws=./web/src/empty.js --outfile=web/dblockbuster-libp2p.js"
   },
   "build": {
     "appId": "dblockbuster.com.file-provider-tool",
+    "directories": {
+      "output": "dist"
+    },
     "extraFiles": [
       "cloudflared/**/*"
     ],
@@ -76,8 +80,14 @@
     },
     "mac": {
       "target": [
-        { "target": "dmg", "arch": "x64" },
-        { "target": "zip", "arch": "x64" }
+        {
+          "target": "dmg",
+          "arch": "x64"
+        },
+        {
+          "target": "zip",
+          "arch": "x64"
+        }
       ],
       "icon": "build/Logo.png",
       "category": "public.app-category.entertainment"
@@ -86,13 +96,19 @@
       "category": "AudioVideo",
       "maintainer": "Shatoshinakamoto",
       "target": [
-        { "target": "AppImage", "arch": "x64" }
+        {
+          "target": "AppImage",
+          "arch": "x64"
+        }
       ],
       "icon": "build/Logo.png"
     },
     "win": {
       "target": [
-        { "target": "nsis", "arch": "x64" }
+        {
+          "target": "nsis",
+          "arch": "x64"
+        }
       ],
       "icon": "build/icon.ico"
     },
@@ -103,6 +119,7 @@
     }
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
     "@libp2p/webtransport": "^6.0.47",
     "electron": "^28.2.0",
     "electron-builder": "^24.9.1",

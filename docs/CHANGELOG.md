@@ -4,6 +4,19 @@ All notable changes to this project should be documented in this file.
 
 ## 2026-12-11
 ### Added
+- `scripts/build-multios-from-windows.mjs`: Windows-host multi-OS distributable builder that produces Windows NSIS+zip (electron-builder), Linux x64 tar.gz (electron-builder build + linux-x64 native-module patch), and macOS x64 zip (electron-packager .app + darwin-x64 native-module patch). Verifies Electron/better-sqlite3/node-datachannel versions from `package-lock.json` (not package.json ranges) and injects pinned platform-native prebuilds.
+- npm scripts: `dist`/`dist:all` build all three OS targets; `dist:linux` and `dist:mac` run the cross-host script; `dist:win` uses electron-builder NSIS+zip.
+
+### Changed
+- `README.md` Building section documents the Windows cross-build path, electron-builder macOS-host constraint, and the artifact names.
+- `.github/workflows/release.yml` annotated to clarify native-runner behavior (macOS job uses electron-builder on darwin host; Linux uses electron-builder on linux host) while the same npm scripts support local Windows cross-builds.
+
+### Security
+- Cross-platform build script uses HTTPS-only allow-listed downloads (github.com, *.githubusercontent.com, npmjs.org, *.npmjs.org) with redirect cap/host re-check; no shell execution (argument-array `spawnSync`); resolves CLIs from pinned node_modules bin fields with containment checks; uses lockfile-pinned versions for native prebuild URLs (CWE-494/CWE-829 supply-chain integrity controls, NIST SSDF PW.4/PS.3). No credentials are embedded; publish remains workflow-token based.
+- Native-module patching prevents shipping Windows `.node` binaries inside Linux/macOS artifacts by replacing better-sqlite3 and node-datachannel platform packages in `app.asar`/`app.asar.unpacked` with the target platform prebuilds (correctness + platform integrity).
+
+## 2026-12-11
+### Added
 - Advanced/manual network settings in GUI/config: relay mode, libp2p/MQTT toggles, manual port-forwarding rule (reference), manual tunnel command (stored, not executed), custom STUN servers, custom TURN servers (`turn:host:port|username|credential`), and clarified seed signaling gateways.
 - Easy-connect diagnosis now reports configured advanced manual port-forwarding rule / tunnel command (informational only).
 

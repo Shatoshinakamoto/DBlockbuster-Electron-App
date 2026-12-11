@@ -22,10 +22,17 @@ jobs:
       matrix:
         include:
           - os: windows-latest
+            # Native host: NSIS + zip.
             script: dist:win
           - os: macos-latest
+            # Native macOS host: electron-builder DMG/zip (signing hooks available).
+            # dist:mac now runs the cross-build script, which detects a darwin host
+            # and defers to electron-builder for a native DMG/zip build.
             script: dist:mac
           - os: ubuntu-latest
+            # Native Linux host: electron-builder tar.gz.
+            # dist:linux now runs the cross-build script, which detects a linux host
+            # and defers to electron-builder for a native tar.gz build.
             script: dist:linux
 
     steps:
@@ -54,6 +61,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dblockbuster-${{ matrix.os }}
+          # SECURITY: artifact list is explicit (no secrets) and includes only
+          # distributable outputs from dist/. (NIST SSDF PS.2, SLSA provenance input)
           path: |
             dist/*.exe
             dist/*.blockmap
@@ -62,6 +71,7 @@ jobs:
             dist/*.AppImage
             dist/*.deb
             dist/*.rpm
+            dist/*.tar.gz
             dist/*.yml
             dist/*.yaml
             dist/latest*.yml
