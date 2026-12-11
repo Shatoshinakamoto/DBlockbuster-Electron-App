@@ -718,6 +718,9 @@ async function refreshNetworkOverview() {
     setRoleStatus('stun', roles.stun);
     setRoleStatus('turn', roles.turn);
     setRoleStatus('signaling', roles.signaling);
+    setRoleStatus('tracker', roles.tracker);
+    setRoleStatus('libp2p-relay', roles.libp2p_relay);
+    setRoleStatus('mqtt-broker', roles.mqtt_broker);
 
     setText('net-peers', d.connections ? d.connections.totalPeers : 0);
     setText('net-content', d.contentCount || 0);
@@ -1139,19 +1142,35 @@ const portValue = (id, fallback) => {
 function loadNetworkSettings() {
   const roles = configJSON.node_roles || {};
   const network = configJSON.network || {};
+  const advanced = configJSON.advanced || {};
   const field = id => document.getElementById(id);
   if (field('setting-notifications')) field('setting-notifications').checked = configJSON.notifications !== false;
   if (field('setting-public-discovery')) field('setting-public-discovery').checked = configJSON.public_discovery !== false;
+  if (field('setting-libp2p')) field('setting-libp2p').checked = configJSON.libp2p !== false;
+  if (field('setting-mqtt-discovery')) field('setting-mqtt-discovery').checked = configJSON.mqtt_discovery !== false;
   if (field('setting-port-mapping')) field('setting-port-mapping').checked = configJSON.auto_port_mapping === true;
   if (field('setting-gateway-url')) field('setting-gateway-url').value = (roles.signaling || {}).public_url || '';
   if (field('setting-media-autostart')) field('setting-media-autostart').checked = configJSON.media_autostart === true;
   if (field('setting-public-address')) field('setting-public-address').value = network.public_address || '';
   if (field('setting-seed-gateways')) field('setting-seed-gateways').value = (configJSON.signaling_gateways || []).join('\n');
+  if (field('setting-stun-servers')) field('setting-stun-servers').value = (configJSON.stun_servers || []).join('\n');
+  if (field('setting-turn-servers')) field('setting-turn-servers').value = (configJSON.turn_servers || []).map(t => [t.urls || t.url, t.username || '', t.credential || ''].filter(Boolean).join('|')).join('\n');
+  if (field('setting-trackers')) field('setting-trackers').value = (configJSON.trackers || []).join('\n');
+  if (field('setting-mqtt-brokers')) field('setting-mqtt-brokers').value = (configJSON.mqtt_brokers || []).join('\n');
   if (field('setting-signaling-port')) field('setting-signaling-port').value = (roles.signaling || {}).port || 8787;
   if (field('setting-stun-port')) field('setting-stun-port').value = (roles.stun || {}).port || 3478;
   if (field('setting-turn-port')) field('setting-turn-port').value = (roles.turn || {}).port || 3479;
+  if (field('setting-tracker-port')) field('setting-tracker-port').value = (roles.tracker || {}).port || 8000;
+  if (field('setting-tracker-url')) field('setting-tracker-url').value = (roles.tracker || {}).public_url || '';
+  if (field('setting-libp2p-relay-port')) field('setting-libp2p-relay-port').value = (roles.libp2p_relay || {}).port || 9090;
+  if (field('setting-libp2p-relay-reservations')) field('setting-libp2p-relay-reservations').value = (roles.libp2p_relay || {}).maxReservations || 15;
+  if (field('setting-mqtt-broker-port')) field('setting-mqtt-broker-port').value = (roles.mqtt_broker || {}).port || 8083;
+  if (field('setting-mqtt-broker-max-connections')) field('setting-mqtt-broker-max-connections').value = (roles.mqtt_broker || {}).maxConnections || 100;
   if (field('setting-turn-advertise')) field('setting-turn-advertise').checked = (roles.turn || {}).advertise !== false;
   if (field('setting-turn-limit')) field('setting-turn-limit').value = Math.round(((roles.turn || {}).max_bytes_per_second || 4194304) / 1048576);
+  if (field('setting-port-forwarding-rule')) field('setting-port-forwarding-rule').value = advanced.port_forwarding_rule || '';
+  if (field('setting-tunnel-command')) field('setting-tunnel-command').value = advanced.tunnel_command || '';
+  if (field('setting-relay-mode')) field('setting-relay-mode').value = configJSON.relay_mode || 'auto';
 }
 
 function collectNetworkSettings(config) {
@@ -1159,6 +1178,8 @@ function collectNetworkSettings(config) {
   const roles = (config.node_roles = config.node_roles || {});
   if (field('setting-notifications')) config.notifications = field('setting-notifications').checked;
   if (field('setting-public-discovery')) config.public_discovery = field('setting-public-discovery').checked;
+  if (field('setting-libp2p')) config.libp2p = field('setting-libp2p').checked;
+  if (field('setting-mqtt-discovery')) config.mqtt_discovery = field('setting-mqtt-discovery').checked;
   if (field('setting-port-mapping')) config.auto_port_mapping = field('setting-port-mapping').checked;
   if (field('setting-media-autostart')) config.media_autostart = field('setting-media-autostart').checked;
   if (field('setting-public-address')) {
@@ -1166,6 +1187,34 @@ function collectNetworkSettings(config) {
   }
   if (field('setting-seed-gateways')) {
     config.signaling_gateways = lines(field('setting-seed-gateways').value).filter(u => /^wss?:\/\//.test(u));
+  }
+  // Custom ICE servers: advanced users may list their own STUN/TURN. Lines are
+  // `stun:host:port` or `turn:host:port|username|credential`; unknown lines are
+  // ignored so a stray comment cannot break ICE configuration.
+  // SECURITY (CWE-20): allow-list URL schemes; reject unknown lines.
+  if (field('setting-stun-servers')) {
+    config.stun_servers = lines(field('setting-stun-servers').value)
+      .filter(u => /^stuns?:/i.test(u))
+      .map(u => u.trim());
+  }
+  if (field('setting-turn-servers')) {
+    config.turn_servers = lines(field('setting-turn-servers').value).map(line => {
+      const [url, username, credential] = line.split('|').map(v => String(v || '').trim());
+      if (!/^turns?:/i.test(url)) return null;
+      const entry = { urls: url };
+      // SECURITY: credentials are user-supplied TURN auth; never invent or log
+      // secrets. Only include username/credential when explicitly provided.
+      if (username) entry.username = username;
+      if (credential) entry.credential = credential;
+      return entry;
+    }).filter(Boolean);
+  }
+  // Advanced: custom trackers / MQTT brokers. Only ws/wss URLs accepted.
+  if (field('setting-trackers')) {
+    config.trackers = lines(field('setting-trackers').value).filter(u => /^wss?:\/\//.test(u));
+  }
+  if (field('setting-mqtt-brokers')) {
+    config.mqtt_brokers = lines(field('setting-mqtt-brokers').value).filter(u => /^wss?:\/\//.test(u));
   }
   const gatewayUrl = field('setting-gateway-url') ? field('setting-gateway-url').value.trim() : '';
   roles.signaling = {
@@ -1180,11 +1229,38 @@ function collectNetworkSettings(config) {
     advertise: field('setting-turn-advertise') ? field('setting-turn-advertise').checked : true,
     max_bytes_per_second: Math.max(1, parseInt(field('setting-turn-limit') ? field('setting-turn-limit').value : '4', 10) || 4) * 1048576
   };
+  roles.tracker = {
+    ...(roles.tracker || {}),
+    port: portValue('setting-tracker-port', 8000),
+    // SECURITY: only ws/wss URLs accepted for public tracker advertisement.
+    public_url: (() => {
+      const v = field('setting-tracker-url') ? field('setting-tracker-url').value.trim() : '';
+      return /^wss?:\/\//.test(v) ? v : '';
+    })()
+  };
+  roles.libp2p_relay = {
+    ...(roles.libp2p_relay || {}),
+    port: portValue('setting-libp2p-relay-port', 9090),
+    // SECURITY: bound reservations to limit resource usage (CWE-400).
+    maxReservations: Math.max(1, Math.min(150, parseInt(field('setting-libp2p-relay-reservations') ? field('setting-libp2p-relay-reservations').value : '15', 10) || 15))
+  };
+  roles.mqtt_broker = {
+    ...(roles.mqtt_broker || {}),
+    port: portValue('setting-mqtt-broker-port', 8083),
+    // SECURITY: bound broker connections to limit resource usage (CWE-400).
+    maxConnections: Math.max(1, Math.min(1000, parseInt(field('setting-mqtt-broker-max-connections') ? field('setting-mqtt-broker-max-connections').value : '100', 10) || 100))
+  };
+  if (field('setting-relay-mode')) config.relay_mode = field('setting-relay-mode').value || 'auto';
+  const advanced = {
+    port_forwarding_rule: field('setting-port-forwarding-rule') ? field('setting-port-forwarding-rule').value.trim() : '',
+    tunnel_command: field('setting-tunnel-command') ? field('setting-tunnel-command').value.trim() : ''
+  };
+  config.advanced = { ...(config.advanced || {}), ...Object.fromEntries(Object.entries(advanced).filter(([, v]) => v !== '')) };
 }
 
 function renderServices(status) {
   if (!status) return;
-  for (const name of ['media', 'webrtc', 'signaling', 'stun', 'turn']) {
+  for (const name of ['media', 'webrtc', 'signaling', 'stun', 'turn', 'tracker', 'libp2p_relay', 'mqtt_broker']) {
     const box = document.getElementById('service-' + name);
     if (box) box.checked = !!status[name];
   }
@@ -1316,7 +1392,13 @@ function resetSettings() {
     ice_mode: 'auto',
     offline_mode: false,
     api_base_url: '',
-    api_enabled: false
+    api_enabled: false,
+    stun_servers: [],
+    turn_servers: [],
+    signaling_gateways: [],
+    trackers: [],
+    mqtt_brokers: [],
+    node_roles: { stun: { enabled: false, port: 3478 }, signaling: { enabled: false, port: 8787 }, turn: { enabled: false, port: 3479 }, tracker: { enabled: false, port: 8000 }, libp2p_relay: { enabled: false, port: 9090, maxReservations: 15 }, mqtt_broker: { enabled: false, port: 8083, maxConnections: 100 } }
   };
   Object.assign(configJSON, updateConfig(config => Object.assign(config, defaults)));
   ipcRenderer.invoke('settings:apply');

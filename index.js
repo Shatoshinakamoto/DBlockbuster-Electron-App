@@ -105,7 +105,7 @@ function toggleWindow() {
 function updateTrayTooltip() {
   if (tray) {
     const status = services.getServiceStatus();
-    const roles = ['signaling', 'stun', 'turn'].filter(r => status[r]).length;
+    const roles = ['signaling', 'stun', 'turn', 'tracker', 'libp2p_relay', 'mqtt_broker'].filter(r => status[r]).length;
     tray.setToolTip(`DBlockbuster - Media: ${status.media ? 'on' : 'off'} | Network roles: ${roles} | Viewers: ${viewerCount}`);
   }
 }
@@ -130,7 +130,10 @@ function buildTrayMenu() {
         { label: 'WebRTC connections', type: 'checkbox', checked: status.webrtc, click: item => services.setWebRTC(item.checked) },
         roleItem('signaling', 'WebSocket gateway'),
         roleItem('stun', 'STUN server'),
-        roleItem('turn', 'TURN relay')
+        roleItem('turn', 'TURN relay'),
+        roleItem('tracker', 'WebTorrent tracker'),
+        roleItem('libp2p_relay', 'libp2p relay (DHT/circuit)'),
+        roleItem('mqtt_broker', 'MQTT WebSocket broker')
       ]
     },
     { type: 'separator' },
@@ -374,7 +377,7 @@ function initializeMainGUI() {
         await services.setAllRoles(!!on);
       } else if (target === 'webrtc') {
         services.setWebRTC(!!on);
-      } else if (['signaling', 'stun', 'turn'].includes(target)) {
+      } else if (['signaling', 'stun', 'turn', 'tracker', 'libp2p_relay', 'mqtt_broker'].includes(target)) {
         await services.setRole(target, !!on);
       }
       return services.getServiceStatus();

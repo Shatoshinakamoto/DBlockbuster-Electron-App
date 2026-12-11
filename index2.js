@@ -347,22 +347,22 @@ async function startP2PService (){
     const relayMode = configjson.relay_mode || 'auto';
 
     iceRegistry = new IceServerRegistry({
-      stun_servers: configjson.stun_servers,
-      turn_servers: configjson.turn_servers,
-      ice_mode: configjson.ice_mode || 'auto',
-      ice_check_interval: configjson.ice_check_interval || 300000
-    });
-    iceRegistry.on('health-check', () => console.log('ICE health check complete:', JSON.stringify(iceRegistry.getSummary())));
+    stun_servers: configjson.stun_servers,
+    turn_servers: configjson.turn_servers,
+    ice_mode: configjson.ice_mode || 'auto',
+    ice_check_interval: configjson.ice_check_interval || 300000
+  });
+  iceRegistry.on('health-check', () => console.log('ICE health check complete:', JSON.stringify(iceRegistry.getSummary())));
 
-    webrtcRelay = new WebRTCRelay({
-      stun_servers: configjson.stun_servers,
-      turn_servers: configjson.turn_servers,
-      ice_mode: configjson.ice_mode || 'auto',
-      ice_check_interval: configjson.ice_check_interval,
-      udp_port: mediaUdpPort(configjson),
-      maxPeers: (configjson.connections && configjson.connections.maxPeers) || 15,
-      moderation: moderation
-    });
+  webrtcRelay = new WebRTCRelay({
+    stun_servers: configjson.stun_servers,
+    turn_servers: configjson.turn_servers,
+    ice_mode: configjson.ice_mode || 'auto',
+    ice_check_interval: configjson.ice_check_interval,
+    udp_port: mediaUdpPort(configjson),
+    maxPeers: (configjson.connections && configjson.connections.maxPeers) || 15,
+    moderation: moderation
+  });
     webrtcRelay.nodeSource = () => nodeDirectory.list();
     webrtcRelay.on('error', (err) => console.log('WebRTC error:', err.message));
     webrtcRelay.on('connection-closed', ({ peerId }) => {
@@ -511,6 +511,12 @@ function syncPortMappings(config) {
   const wanted = [];
   if (p2pRunning && config.webrtc_enabled !== false) wanted.push({ protocol: 'UDP', port: mediaUdpPort(config) });
   if (nodeRoles && nodeRoles.signaling) wanted.push({ protocol: 'TCP', port: nodeRoles.signaling.port });
+  // Tracker is a WebSocket service (TCP) that can be volunteered for WebTorrent-style discovery.
+  if (nodeRoles && nodeRoles.tracker) wanted.push({ protocol: 'TCP', port: nodeRoles.tracker.port });
+  // libp2p relay listens on TCP/WebSocket for circuit-relay v2 reservations (opt-in).
+  if (nodeRoles && nodeRoles.libp2p_relay) wanted.push({ protocol: 'TCP', port: nodeRoles.libp2p_relay.port });
+  // MQTT broker is a WebSocket service (TCP) for mesh signaling (opt-in).
+  if (nodeRoles && nodeRoles.mqtt_broker) wanted.push({ protocol: 'TCP', port: nodeRoles.mqtt_broker.port });
   if (nodeRoles && nodeRoles.stun) wanted.push({ protocol: 'UDP', port: nodeRoles.stun.port });
   if (nodeRoles && nodeRoles.turn) {
     wanted.push({ protocol: 'UDP', port: nodeRoles.turn.port });
@@ -665,6 +671,9 @@ function getServiceStatus() {
     signaling: !!(roles && roles.signaling.running),
     stun: !!(roles && roles.stun.running),
     turn: !!(roles && roles.turn.running),
+    tracker: !!(roles && roles.tracker && roles.tracker.running),
+    libp2p_relay: !!(roles && roles.libp2p_relay && roles.libp2p_relay.running),
+    mqtt_broker: !!(roles && roles.mqtt_broker && roles.mqtt_broker.running),
     advertised: roles ? roles.advertised : [],
     knownNodes: nodeDirectory.list().length,
     discovery: publicNetwork ? publicNetwork.getStatus() : null,
@@ -999,7 +1008,7 @@ app.post('/api/v1/webrtc/ice-candidate', express.json({ limit: '64kb' }), functi
 });
 
 app.get('/api/v1/node-roles', function(req, res) {
-  res.json(nodeRoles ? nodeRoles.getStatus() : { stun: { running: false }, signaling: { running: false }, turn: { running: false, supported: false } });
+  res.json(nodeRoles ? nodeRoles.getStatus() : { stun: { running: false }, signaling: { running: false }, turn: { running: false, supported: false }, tracker: { running: false, supported: false }, libp2p_relay: { running: false, supported: false }, mqtt_broker: { running: false, supported: false } });
 });
 
 app.get('/api/v1/ice-servers', function(req, res) {

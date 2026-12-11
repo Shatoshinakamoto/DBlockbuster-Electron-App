@@ -733,6 +733,9 @@
                   <div class="net-role-card"><span class="net-role-icon" id="role-stun-icon">&#9679;</span><span>Volunteer STUN</span><span id="role-stun-status" class="health-indicator health-unknown">Off</span></div>
                   <div class="net-role-card"><span class="net-role-icon" id="role-turn-icon">&#9679;</span><span>Volunteer TURN</span><span id="role-turn-status" class="health-indicator health-unknown">Off</span></div>
                   <div class="net-role-card"><span class="net-role-icon" id="role-signaling-icon">&#9679;</span><span>Signaling Gateway</span><span id="role-signaling-status" class="health-indicator health-unknown">Off</span></div>
+                  <div class="net-role-card"><span class="net-role-icon" id="role-tracker-icon">&#9679;</span><span>WebTorrent Tracker</span><span id="role-tracker-status" class="health-indicator health-unknown">Off</span></div>
+                  <div class="net-role-card"><span class="net-role-icon" id="role-libp2p-relay-icon">&#9679;</span><span>libp2p Relay/DHT</span><span id="role-libp2p-relay-status" class="health-indicator health-unknown">Off</span></div>
+                  <div class="net-role-card"><span class="net-role-icon" id="role-mqtt-broker-icon">&#9679;</span><span>MQTT WebSocket Broker</span><span id="role-mqtt-broker-status" class="health-indicator health-unknown">Off</span></div>
                 </div>
               </div>
             </div>
@@ -997,6 +1000,27 @@
                 </div>
                 <input type="checkbox" id="service-turn" class="settings-checkbox" onchange="window.servicesApi.set('turn', this.checked)">
               </div>
+              <div class="settings-field settings-field-row">
+                <div>
+                  <label for="service-tracker">Volunteer WebTorrent Tracker</label>
+                  <div class="field-hint">WebSocket tracker that helps peers discover each other (signaling only; no file data). Advanced: use for network longevity/redundancy.</div>
+                </div>
+                <input type="checkbox" id="service-tracker" class="settings-checkbox" onchange="window.servicesApi.set('tracker', this.checked)">
+              </div>
+              <div class="settings-field settings-field-row">
+                <div>
+                  <label for="service-libp2p-relay">Volunteer libp2p Relay / DHT Node</label>
+                  <div class="field-hint">Joins libp2p bootstrap/DHT and serves circuit-relay v2 reservations for signaling rendezvous (no file data). Advanced: strengthens mesh longevity.</div>
+                </div>
+                <input type="checkbox" id="service-libp2p_relay" class="settings-checkbox" onchange="window.servicesApi.set('libp2p_relay', this.checked)">
+              </div>
+              <div class="settings-field settings-field-row">
+                <div>
+                  <label for="service-mqtt_broker">Volunteer MQTT WebSocket Broker</label>
+                  <div class="field-hint">MQTT-over-WebSocket mesh broker (signaling/discovery metadata only; no file data). Advanced: for network longevity/redundancy. Bounded connections/payloads.</div>
+                </div>
+                <input type="checkbox" id="service-mqtt_broker" class="settings-checkbox" onchange="window.servicesApi.set('mqtt_broker', this.checked)">
+              </div>
               <p id="service-summary" class="muted-note" style="margin-top:0.5rem;"></p>
             </div>
 
@@ -1023,6 +1047,14 @@
                 <div class="settings-field settings-field-row">
                   <label for="setting-public-discovery">Advertise on Decentralized Discovery (Trackers, MQTT &amp; libp2p)</label>
                   <input type="checkbox" id="setting-public-discovery" class="settings-checkbox">
+                </div>
+                <div class="settings-field settings-field-row">
+                  <label for="setting-libp2p">Enable libp2p DHT / Circuit Relay Discovery</label>
+                  <input type="checkbox" id="setting-libp2p" class="settings-checkbox">
+                </div>
+                <div class="settings-field settings-field-row">
+                  <label for="setting-mqtt-discovery">Enable Public MQTT WebSocket Mesh Discovery</label>
+                  <input type="checkbox" id="setting-mqtt-discovery" class="settings-checkbox">
                 </div>
                 <div class="settings-field settings-field-row">
                   <label for="setting-port-mapping">Automatic Router Port Mapping (UPnP + NAT-PMP)</label>
@@ -1063,6 +1095,16 @@
               <div class="settings-group">
                 <h3>Volunteer Infrastructure Ports (Advanced)</h3>
                 <div class="settings-field">
+                  <label for="setting-port-forwarding-rule">Manual Port Forwarding Rule (Optional)</label>
+                  <input id="setting-port-forwarding-rule" class="settings-input" type="text" placeholder="external 3478 TCP <internal-ip> 3478 TCP">
+                  <div class="field-hint">For advanced users with a router that cannot auto-forward: open exactly this rule for the listening ports (e.g. signaling TCP 8787, STUN UDP 3478, TURN UDP 3479 plus its relay range). Only needed when UPnP/NAT-PMP cannot be used.</div>
+                </div>
+                <div class="settings-field">
+                  <label for="setting-tunnel-command">Manual Tunnel Command (Optional)</label>
+                  <textarea id="setting-tunnel-command" class="settings-input" rows="2" placeholder="cloudflared tunnel --url http://127.0.0.1:8787"></textarea>
+                  <div class="field-hint">Advanced: run your own tunnel to the local gateway. Leave blank to use the built-in Quick Tunnel (cloudflared). The tunnel is only for volunteering a public wss:// gateway; media sharing itself needs no tunnel.</div>
+                </div>
+                <div class="settings-field">
                   <label for="setting-public-address">Public IP or Hostname (Auto-detected via STUN if blank)</label>
                   <input id="setting-public-address" class="settings-input" type="text" placeholder="Auto-detected via public STUN">
                 </div>
@@ -1071,8 +1113,39 @@
                   <input id="setting-gateway-url" class="settings-input" type="text" placeholder="wss://your-tunnel.trycloudflare.com">
                 </div>
                 <div class="settings-field">
-                  <label for="setting-seed-gateways">Additional Seed Gateways (One wss:// per line)</label>
-                  <textarea id="setting-seed-gateways" class="settings-input" rows="2" placeholder="wss://volunteer-gateway.example"></textarea>
+                  <label for="setting-seed-gateways">Additional Seed / Signaling Gateways (One wss:// or ws:// per line)</label>
+                  <textarea id="setting-seed-gateways" class="settings-input" rows="2" placeholder="wss://volunteer-gateway.example&#10;ws://127.0.0.1:8787"></textarea>
+                  <div class="field-hint">Manual gateways for advanced/direct support. Leave blank to discover gateways automatically from the decentralized network.</div>
+                </div>
+                <div class="settings-field">
+                  <label for="setting-stun-servers">Custom STUN Servers (one per line, stun:host:port)</label>
+                  <textarea id="setting-stun-servers" class="settings-input" rows="2" placeholder="stun:stun.l.google.com:19302"></textarea>
+                  <div class="field-hint">Leave blank to use built-in public STUN servers plus volunteer-discovered STUN nodes.</div>
+                </div>
+                <div class="settings-field">
+                  <label for="setting-turn-servers">Custom TURN Servers (one per line: turn:host:port|username|credential)</label>
+                  <textarea id="setting-turn-servers" class="settings-input" rows="2" placeholder="turn:turn.example.com:3478|username|password"></textarea>
+                  <div class="field-hint">Advanced/manual relay support. No dependable free public TURN is assumed; use your own or volunteer TURN nodes. Credentials are stored in local config.json.</div>
+                </div>
+                <div class="settings-field">
+                  <label for="setting-trackers">Custom WebTorrent Trackers (one wss:// per line)</label>
+                  <textarea id="setting-trackers" class="settings-input" rows="2" placeholder="wss://tracker.example.com"></textarea>
+                  <div class="field-hint">Advanced: add your own/volunteer tracker endpoints. Leave blank to use built-in public trackers and discovered volunteer trackers.</div>
+                </div>
+                <div class="settings-field">
+                  <label for="setting-mqtt-brokers">Custom MQTT WebSocket Brokers (one wss:// per line)</label>
+                  <textarea id="setting-mqtt-brokers" class="settings-input" rows="2" placeholder="wss://broker.example.com:8084/mqtt"></textarea>
+                  <div class="field-hint">Advanced: add your own/volunteer MQTT WebSocket mesh brokers. Leave blank to use built-in public brokers.</div>
+                </div>
+                <div class="settings-field">
+                  <label for="setting-tracker-port">Volunteer WebTorrent Tracker Port (TCP)</label>
+                  <input id="setting-tracker-port" class="settings-input" type="number" min="1" max="65535">
+                  <div class="field-hint">Advanced: run a public WebTorrent-style tracker so viewers and providers can discover each other without port forwarding. Enable the "Volunteer Tracker" role to start it.</div>
+                </div>
+                <div class="settings-field">
+                  <label for="setting-tracker-url">Tracker Public URL (Optional ws:// or wss://)</label>
+                  <input id="setting-tracker-url" class="settings-input" type="text" placeholder="ws://your-ip:8000 or wss://tunnel.trycloudflare.com">
+                  <div class="field-hint">Set when your tracker is reachable via a tunnel/hostname. Leave blank to advertise only on your detected public IP when available.</div>
                 </div>
                 <div class="three-col-subgrid">
                   <div class="settings-field">
@@ -1086,6 +1159,23 @@
                   <div class="settings-field">
                     <label for="setting-turn-port">TURN UDP</label>
                     <input id="setting-turn-port" class="settings-input" type="number" min="1" max="65535">
+                  </div>
+                  <div class="settings-field">
+                    <label for="setting-libp2p-relay-port">libp2p Relay TCP/WS</label>
+                    <input id="setting-libp2p-relay-port" class="settings-input" type="number" min="1" max="65535">
+                  </div>
+                  <div class="settings-field">
+                    <label for="setting-libp2p-relay-reservations">libp2p Relay Max Reservations</label>
+                    <input id="setting-libp2p-relay-reservations" class="settings-input" type="number" min="1" max="150">
+                  </div>
+                  <div class="settings-field">
+                    <label for="setting-mqtt-broker-port">MQTT Broker WebSocket Port (TCP)</label>
+                    <input id="setting-mqtt-broker-port" class="settings-input" type="number" min="1" max="65535">
+                  </div>
+                  <div class="settings-field">
+                    <label for="setting-mqtt-broker-max-connections">MQTT Broker Max Connections</label>
+                    <input id="setting-mqtt-broker-max-connections" class="settings-input" type="number" min="1" max="1000">
+                  </div>
                   </div>
                 </div>
                 <div class="settings-field">
@@ -1115,6 +1205,14 @@
                 <div class="settings-field settings-field-row">
                   <label for="setting-auto-connect">Connect Optional Legacy Gateway on Launch</label>
                   <input type="checkbox" id="setting-auto-connect" class="settings-checkbox">
+                </div>
+                <div class="settings-field">
+                  <label for="setting-relay-mode">Relay Mode (Advanced)</label>
+                  <select id="setting-relay-mode" class="settings-input">
+                    <option value="auto">Auto (P2P + decentralized discovery)</option>
+                    <option value="cloudflared">Cloudflared tunnel only (manual)</option>
+                  </select>
+                  <div class="field-hint">Auto keeps the decentralized mesh active. Cloudflared mode disables WebRTC signaling/gateway mesh and uses the tunnel workflow only.</div>
                 </div>
 
                 <div class="health-monitor" style="margin-top:0.75rem;">

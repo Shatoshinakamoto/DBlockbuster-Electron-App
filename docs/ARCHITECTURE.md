@@ -30,6 +30,34 @@ Providers also list their titles on the public libp2p network (the one IPFS uses
 
 Switching on a gateway, STUN or TURN service is enough. The public address is detected automatically, the node is listed under the `nodes` topic on the trackers, and gateways link to each other as they are found. Nodes that do not answer (ports closed) are ignored by everyone else. A gateway behind a Cloudflare Tunnel gives its `wss://` address in Settings.
 
+Advanced/manual support is available for operators who want direct control: custom STUN/TURN servers and seed signaling gateways can be configured in Settings (`config.json` fields `stun_servers`, `turn_servers`, `signaling_gateways`), custom WebTorrent trackers (`trackers`) and MQTT WebSocket brokers (`mqtt_brokers`), relay mode (`relay_mode` auto/stun/turn), and libp2p/MQTT toggles (`libp2p`, `mqtt_discovery`). UPnP/NAT-PMP port mapping can be enabled, and a manual port-forwarding rule/tunnel command can be recorded for reference. Manual tunnel commands are stored as operator-provided text and are not executed by the app; media sharing itself remains outbound-first and does not require port forwarding/manual tunneling.
+
+## Volunteer network roles (full-stack)
+
+Advanced providers can volunteer infrastructure directly from the app (each role
+is opt-in, off by default, and can be bound/configured explicitly):
+
+| Role | Service | Purpose | Security boundary |
+|---|---|---|---|
+| Signaling gateway | `SignalingGateway` (WebSocket) | Registers providers/viewers and relays SDP/ICE signals; distributes node directory | Validates peer IDs/messages; carries signaling/node gossip only, never file data |
+| STUN | `StunServer` (UDP) | NAT/public-address discovery (STUN binding) | Responds only to valid STUN binding requests; no media relay |
+| TURN | `TurnServer` (UDP relay) | Relay fallback for strict NAT/CGNAT | Credentialed allocations; allocation/rate limits; relay targets validated (private targets blocked by default) |
+| WebTorrent tracker | `TrackerServer` (WebSocket) | Tracker-style rendezvous for announcing/discovering peers | Validates announces/IDs, rate-limits, caps peers/swarms; relays SDP offer/answer fields only, never file data |
+| libp2p relay / DHT node | `Libp2pRelayService` (libp2p circuit-relay v2) | Joins libp2p bootstrap/DHT and serves circuit-relay reservations for signaling rendezvous | Opt-in; bounded reservations; listens only on configured port; no file/media relay |
+| MQTT WebSocket broker | `MqttBroker` (WebSocket MQTT 3.1.1 subset) | Hosts MQTT-over-WebSocket mesh signaling/discovery for peers that use it as a broker | Opt-in; bounded connections/subscriptions/rates/payloads; no auth/persistence/retained messages; no file data |
+
+Running roles are advertised through the node directory/gateway link (with
+operator-configured public URL/address when provided). UPnP/NAT-PMP port mapping
+is attempted for enabled TCP/UDP role ports as a convenience; it is not required
+for normal outbound-only provider/viewer operation.
+
+Client-side mesh participation (configurable): public WebTorrent trackers (and
+learned volunteer trackers), MQTT-over-WebSocket brokers/mesh rendezvous, and
+libp2p DHT/circuit-relay transports where the libp2p dependency is available.
+The app can be configured to use custom brokers/trackers and can host tracker/
+gateway/STUN/TURN/libp2p-relay/MQTT-broker roles. MQTT broker role is a small
+bounded mesh broker (metadata/signaling only), not a general-purpose broker.
+
 ## What the gateway carries and does not
 
 A gateway only passes WebRTC SDP (offer, answer, ICE candidates) and the node list. It never carries file data. Nodes a gateway hands out are validated before use: STUN and TURN entries must answer a Binding/Allocate request and must resolve to a public address (local addresses are refused), and a peer that disconnects drops out after a short TTL. If a gateway is the only meeting point and has no STUN/TURN node to hand out, direct paths are the only way to connect.
