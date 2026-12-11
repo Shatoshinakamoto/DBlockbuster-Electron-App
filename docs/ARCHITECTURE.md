@@ -30,6 +30,12 @@ Providers also list their titles on the public libp2p network (the one IPFS uses
 
 Switching on a gateway, STUN or TURN service is enough. The public address is detected automatically, the node is listed under the `nodes` topic on the trackers, and gateways link to each other as they are found. Nodes that do not answer (ports closed) are ignored by everyone else. A gateway behind a Cloudflare Tunnel gives its `wss://` address in Settings.
 
+## What the gateway carries and does not
+
+A gateway only passes WebRTC SDP (offer, answer, ICE candidates) and the node list. It never carries file data. Nodes a gateway hands out are validated before use: STUN and TURN entries must answer a Binding/Allocate request and must resolve to a public address (local addresses are refused), and a peer that disconnects drops out after a short TTL. If a gateway is the only meeting point and has no STUN/TURN node to hand out, direct paths are the only way to connect.
+
+The MQTT mesh and libp2p carry offers the same way, from a peer's inbox or a relay, so a viewer can be reached without a gateway at all.
+
 ## How a viewer reaches a file
 
 1. The hub looks the title up on the trackers, and on any gateways it was given or has learned.

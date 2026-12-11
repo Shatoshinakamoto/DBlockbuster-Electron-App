@@ -478,11 +478,28 @@ function refreshSignaling() {
   });
   signalingClient.on('registered', ({ url, peerId }) => console.log('Registered with signaling gateway:', url, peerId));
   signalingClient.on('gateway-error', ({ url, error }) => console.log('Signaling gateway error:', url, error));
+  signalingClient.on('nodes', ({ url, nodes }) => {
+    nodeDirectory.add(nodes);
+    if (webrtcRelay) webrtcRelay.setExtraIceServers(iceServersFromDirectory());
+    // Gateways learned from a gateway: connect to them, and hand the rest of
+    // our node list on so gateways keep linking into one network.
+    const gateways = nodeDirectory.list().filter(n => n.kind === 'gateway').map(n => n.url);
+    if (nodeRoles && gateways.length) nodeRoles.addSeedGateways(gateways);
+    refreshSignaling();
+  });
   signalingClient.start();
 }
 
 const MEDIA_UDP_PORT = 49310;
 const mediaUdpPort = config => (config.auto_port_mapping ? config.media_udp_port || MEDIA_UDP_PORT : undefined);
+
+/** STUN/TURN servers the node directory holds (volunteers on the network). */
+function iceServersFromDirectory() {
+  const stun = nodeDirectory.list().filter(n => n.kind === 'stun').slice(0, 4).map(n => ({ urls: n.url }));
+  const turn = nodeDirectory.list().filter(n => n.kind === 'turn').slice(0, 4)
+    .map(n => ({ urls: n.url, username: n.username, credential: n.credential }));
+  return [...stun, ...turn];
+}
 
 /** With the setting on, opens in the router exactly the ports that running services use. */
 function syncPortMappings(config) {

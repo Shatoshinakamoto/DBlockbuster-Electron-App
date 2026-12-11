@@ -96,5 +96,10 @@
     "electron": "^28.2.0",
     "electron-builder": "^24.9.1",
     "esbuild": "^0.28.2"
+  },
+  "allowScripts": {
+    "better-sqlite3@11.10.0": true,
+    "electron@28.3.3": true,
+    "esbuild@0.28.2": true
   }
 }
