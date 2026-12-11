@@ -24,7 +24,7 @@ describe('IceServerRegistry', () => {
   });
 
   describe('getServersForMode', () => {
-    const reg = new IceServerRegistry();
+    const reg = new IceServerRegistry({ turn_servers: [{ urls: 'turn:custom:3478', username: 'u', credential: 'c' }] });
 
     it('returns empty for P2P mode', () => {
       assert.deepEqual(reg.getServersForMode(ICE_MODES.P2P), []);
@@ -117,8 +117,32 @@ describe('prebundled servers', () => {
     assert.ok(PREBUNDLED_STUN_SERVERS.every(s => s.startsWith('stun:')));
   });
 
-  it('has TURN servers with credentials', () => {
-    assert.ok(PREBUNDLED_TURN_SERVERS.length >= 1);
-    assert.ok(PREBUNDLED_TURN_SERVERS.every(s => s.urls && s.username && s.credential));
+  it('ships no built-in TURN server: relays are found on the network or configured', () => {
+    assert.deepEqual(PREBUNDLED_TURN_SERVERS, []);
+  });
+});
+
+describe('shared public ICE list', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const shared = require('../lib/public-ice-servers.json');
+
+  it('registry defaults come from public-ice-servers.json', () => {
+    assert.deepEqual(PREBUNDLED_STUN_SERVERS, shared.stun);
+    assert.deepEqual(PREBUNDLED_TURN_SERVERS, shared.turn);
+  });
+
+  it('browser hub built-in list matches the shared list', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'web', 'dblockbuster-hub.js'), 'utf8');
+    const sandbox = {};
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(src, sandbox);
+    assert.deepEqual(JSON.parse(JSON.stringify(sandbox.DBlockbusterHub.PUBLIC_ICE)), { stun: shared.stun, turn: shared.turn });
+  });
+
+  it('default config does not override the shared list', () => {
+    const cfg = require('../config.json');
+    assert.deepEqual(cfg.stun_servers, []);
   });
 });

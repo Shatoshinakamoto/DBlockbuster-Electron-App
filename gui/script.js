@@ -53,151 +53,168 @@ async function updateQuality(e) {
   }
 }
 
-window.alert = function(text) { console.log('tried to alert: ' + text); return true; };
+const SUPPORTED_VIDEO_EXT = /\.(mp4|mkv|webm|mov|m4v|avi|ogv|ts)$/i;
 
-//Register events in the onload to ensure elements are loaded!
-window.onload = function() {
+function notifyUser(message, variant) {
+  if (window.toastApi && typeof window.toastApi.show === 'function') {
+    window.toastApi.show(String(message), variant || 'info');
+  }
+}
+
+window.alert = function(text) {
+  notifyUser(text, 'info');
+  return true;
+};
+
+function currentQualityLabel() {
+  switch (parseInt(window.qualityG, 10)) {
+    case 0: return 'CAM';
+    case 1: return 'SD';
+    default: return 'HD';
+  }
+}
+
+function isSupportedVideoFile(filePath, mimeType) {
+  if (mimeType && String(mimeType).toLowerCase().startsWith('video/')) return true;
+  if (filePath && SUPPORTED_VIDEO_EXT.test(String(filePath))) return true;
+  return false;
+}
+
+function submitVideoFilePaths(entries) {
+  if (!window.Id) {
+    notifyUser('Select a Movie or TV Show first (from Search, Movies, or TV Shows), then attach your video file.', 'error');
+    return;
+  }
+  const maxFiles = (window.electronAPI && window.electronAPI.config && window.electronAPI.config.maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops) || 20;
+  if (!entries || entries.length === 0) return;
+  if (entries.length > maxFiles) {
+    notifyUser(`Too many files selected at once (limit is ${maxFiles}).`, 'error');
+    return;
+  }
+  const Quality = currentQualityLabel();
+  const typecookie = window.typeG || 'movie';
+  let queued = 0;
+
+  for (const item of entries) {
+    const filePath = typeof item === 'string' ? item : item.path;
+    const mime = typeof item === 'object' && item ? item.type : '';
+    if (!filePath || !isSupportedVideoFile(filePath, mime)) {
+      continue;
+    }
+    const payload = typecookie === 'tv'
+      ? {
+        type: 'addFile',
+        fileType: 'tv',
+        fileQuality: Quality,
+        name: window.namee,
+        id: parseInt(window.Id, 10),
+        season: parseInt(window.seasonG || 1, 10),
+        episode: parseInt(window.episodeG || 1, 10),
+        path: filePath
+      }
+      : {
+        type: 'addFile',
+        fileType: 'movie',
+        fileQuality: Quality,
+        name: window.namee,
+        id: parseInt(window.Id, 10),
+        path: filePath
+      };
+    window.electronAPI.onAddFile(payload);
+    queued++;
+  }
+
+  if (queued === 0) {
+    notifyUser('Unsupported file format. Supported formats: MP4, MKV, WebM, MOV, M4V, AVI, OGV, TS.', 'error');
+  } else {
+    updateLogs(`Indexing ${queued} video file(s) for ${window.namee || ('TMDB #' + window.Id)} (${Quality})...`);
+  }
+}
+
+async function pickAndUploadVideoFiles() {
+  if (!window.Id) {
+    notifyUser('Select a Movie or TV Show first (from Search, Movies, or TV Shows), then choose your video file.', 'error');
+    return;
+  }
+  if (!window.electronAPI || typeof window.electronAPI.pickVideoFiles !== 'function') return;
+  const paths = await window.electronAPI.pickVideoFiles();
+  if (paths && paths.length > 0) {
+    submitVideoFilePaths(paths);
+  }
+}
+
+// Register events on load to ensure elements are in the DOM
+window.addEventListener('load', function() {
   window.eApi = window.electronAPI;
   window.Api = window.api;
   window.api.refresh_status();
 
   const counter = document.getElementById('counter');
-  console.log('counter is', counter);
-  console.log(counter);
-
-  window.electronAPI.onUpdateCounter((value) => {
-  const oldValue = Number(counter.innerText)
-  const newValue = oldValue + value
-  counter.innerText = newValue.toString()
-  window.electronAPI.counterValue(newValue)
-  });
+  if (counter) {
+    window.electronAPI.onUpdateCounter((value) => {
+      const oldValue = Number(counter.innerText);
+      const newValue = oldValue + value;
+      counter.innerText = newValue.toString();
+      window.electronAPI.counterValue(newValue);
+    });
+  }
 
   window.electronAPI.ipc.send('asynchronous-message', 'test');
-  //await timer(5000);
-  window.electronAPI.ipc.send('asynchronous-message', 'SecondaryTest');
 
   window.document.body.addEventListener('drop', (event) => {
-    console.log('Event Fired Off Drop event!');
-      if (window.document.getElementById('tabwatch').checked){
-        console.log('watch tab is checked successfully passed!', event);
-              event.preventDefault();
-              //event.stopPropagation();
-              var idcookie = window.Id;
-              if (idcookie){
-                  var namecookie = window.namee;
-                  var typecookie = window.typeG;
-                  var qualitycookie = window.qualityG;
-                  var Quality;
-                      switch(qualitycookie){
-                        case 0:
-                          Quality="CAM";
-                        break;
-                        case 1:
-                          Quality="SD";
-                        break;
-                        case 2:
-                          Quality="HD";
-                        break;
-                      }
-                  if (typecookie === "tv"){
-                      var seasoncookie = window.seasonG;
-                      var episodecookie = window.episodeG;
-                      if (event.dataTransfer.files.length <= window.electronAPI.config.maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops){
-                      for (const f of event.dataTransfer.files) {
-                          console.log('file:', f.path);
-                          console.log('File Type:', f.type);
-                          if (f.type==="video/mp4"){//Then we upload!
-                              console.log('Files path is ', f.path);
-                              var obj = {
-                                  type: "addFile",
-                                  fileType: "tv",
-                                  fileQuality: Quality,
-                                  name: namecookie,
-                                  id: parseInt(idcookie),
-                                  season: parseInt(seasoncookie),
-                                  episode: parseInt(episodecookie),
-                                  path: f.path
-                              }
-                              console.log(obj);
-                              window.electronAPI.onAddFile(obj);
-                          }
-                      // Using the path attribute to get absolute file path
-                      console.log('File Path of dragged files: ', f.path)
-                      //console.log('File Type:', f.type.toString());
-                      }
-                      //Finished For Loop lets send the post obj!
-                      console.log('Finished For Loop!');
-                    }else{
-                      //This exceeds the allowed amount of files to loop through on drag and drop! aka to many files!
-                      return;
-                    }
-                  }else{//Type Movie Just upload check Post To Local express on 3030 with the id, type, name
-                    if (event.dataTransfer.files.length <= window.electronAPI.config.maximumAmountOfFilesAndFoldersToSearchThroughOnDragAndDrops){
-                      for (const f of event.dataTransfer.files) {
-                          if (f.type==="video/mp4"){//Then we upload!
-                              
-                              var obj = {
-                                  type: "addFile",
-                                  fileType: "movie",
-                                  fileQuality: Quality,
-                                  name: namecookie,
-                                  id: parseInt(idcookie),
-                                  path: f.path
-                              }
-                              console.log(obj);
-                              window.electronAPI.onAddFile(obj);
-                          }
-                      console.log('File Path of dragged files: ', f.path)
-                      }//Finished For Loop
-                      console.log('Finished For Loop!');
-                    }else{
-                      //This exceeds the allowed amount of files to loop through on drag and drop! aka to many files!
-                      return;
-                    }
-                  }
-              }else{return;}
-      }else{
-          event.preventDefault();
-          return;
-      }
+    event.preventDefault();
+    document.body.classList.remove('is-dragging-file');
+    const watchTab = window.document.getElementById('tabwatch');
+    if (watchTab && watchTab.checked && event.dataTransfer && event.dataTransfer.files) {
+      submitVideoFilePaths(Array.from(event.dataTransfer.files));
+    }
   });
 
   window.document.body.addEventListener('dragover', (e) => {
-      if (document.getElementById('tabwatch').checked){
-      e.preventDefault();
-      //e.stopPropagation();
-      }else{
-      e.preventDefault;
-      //e.stopPropagation();
-      return;
-      }
-    });
-   
-  window.document.addEventListener('dragenter', (event) => {
-      console.log('File is in the Drop Space');
-  });
-   
-  window.document.addEventListener('dragleave', (event) => {
-      console.log('File has left the Drop Space');
+    e.preventDefault();
+    const watchTab = document.getElementById('tabwatch');
+    if (watchTab && watchTab.checked) {
+      document.body.classList.add('is-dragging-file');
+    }
   });
 
-  document.getElementById('logobutton').addEventListener('click', test);
-  document.getElementById('searchbox').addEventListener('change', updateSearchContainerbySearch);
+  window.document.addEventListener('dragleave', (event) => {
+    if (!event.relatedTarget) {
+      document.body.classList.remove('is-dragging-file');
+    }
+  });
+
+  const logoBtn = document.getElementById('logobutton');
+  if (logoBtn) logoBtn.addEventListener('click', test);
+
+  const searchBox = document.getElementById('searchbox');
+  if (searchBox) {
+    let searchTimer = null;
+    searchBox.addEventListener('change', updateSearchContainerbySearch);
+    searchBox.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        if (searchTimer) clearTimeout(searchTimer);
+        updateSearchContainerbySearch();
+      }
+    });
+    searchBox.addEventListener('input', () => {
+      if (searchTimer) clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        if (searchBox.value.trim().length >= 2) updateSearchContainerbySearch();
+      }, 380);
+    });
+  }
+
   window.qualityG = 2;
-  if (window.Id !== undefined || null) {
-    if (window.typeG !== undefined || null) {
-      if (window.typeG === 'movie') {
-        updateMovieContainer();
-        updateRecommendedAndSimilar();
-      }
-      if (window.typeG === 'tv') {
-        console.log("TV detected!");
-        if ((window.episodeG && window.seasonG) !== (null || undefined)) {
-          console.log('Loaded');
-          updateTvContainer();
-          updateRecommendedAndSimilar();
-        }
-      }
+  updateQuality(2);
+
+  if (window.Id !== undefined && window.Id !== null && window.typeG) {
+    if (window.typeG === 'movie') {
+      updateMovieContainer();
+      updateRecommendedAndSimilar();
+    } else if (window.typeG === 'tv' && window.episodeG && window.seasonG) {
+      updateTvContainer();
+      updateRecommendedAndSimilar();
     }
   }
 
@@ -205,8 +222,8 @@ window.onload = function() {
   movieinitstonerexample();
   tvshowinitstonerexample();
   tvshowinitexample();
-  getInit();///
-}
+  getInit();
+});
 //updateTvContainer();
 
 
@@ -627,57 +644,29 @@ function updateTvPlayer(season, episode) {
 
 
 function test() {
-  //getDir();
   Autohide = !Autohide;
-  //console.log("Logo Clicked!");
-  //console.log("Autohide Value: ", Autohide);
-  if (Autohide == true) {
-    //console.log("Hiding Tab Labels!");
-    document.getElementById("tababoutlabel")
-    document.getElementById("tababoutlabel").setAttribute("style", "display: none");
-    document.getElementById("tabhomelabel").setAttribute("style", "display: none");
-    document.getElementById("tabchannelslabel").setAttribute("style", "display: none");
-    //document.getElementById("tabcountrylabel").setAttribute("style", "display: none");
-    document.getElementById("tabmovieslabel").setAttribute("style", "display: none");
-    document.getElementById("tabtvlabel").setAttribute("style", "display: none");
-    document.getElementById("tabsearchlabel").setAttribute("style", "display: none");
-    document.getElementById("tabwatchlabel").setAttribute("style", "display: none");
-    //console.log(document.getElementById("tababoutlabel").getAttribute("display"));
-  } else {
-    document.getElementById("tababoutlabel").removeAttribute("style");
-    document.getElementById("tabhomelabel").removeAttribute("style");
-    document.getElementById("tabchannelslabel").removeAttribute("style");
-    //document.getElementById("tabcountrylabel").removeAttribute("style");
-    document.getElementById("tabmovieslabel").removeAttribute("style");
-    document.getElementById("tabtvlabel").removeAttribute("style");
-    document.getElementById("tabsearchlabel").removeAttribute("style");
-    document.getElementById("tabwatchlabel").removeAttribute("style");
+  const nav = document.querySelector('.sidebar-nav');
+  if (nav) {
+    nav.style.display = Autohide ? 'none' : '';
   }
 }
 
+function switchToWatchTab() {
+  document.querySelectorAll('input[name="mytabs"]').forEach(r => {
+    r.checked = (r.id === 'tabwatch');
+  });
+}
+
 function cardclicked(id, name, type) {
-  //console.log('cardClicked');
   console.log("Id:", id, "Name:", name, "Type:", type, "Was Clicked");
   const cookiequality = 2;
   updateQuality(cookiequality);
-  if (parseInt(window.cookieValue) === id) {
-    console.log('Matches!');
-    document.getElementById("tababout").checked = false;
-    document.getElementById("tabhome").checked = false;
-    document.getElementById("tabchannels").checked = false;
-    document.getElementById("tabmovies").checked = false;
-    document.getElementById("tabtvshows").checked = false;
-    document.getElementById("tabsearch").checked = false;
-    document.getElementById("tabwatch").checked = true;
+  if (parseInt(window.cookieValue, 10) === id) {
+    switchToWatchTab();
   } else {
     window.cookieValue = id;
-    console.log('Else');
     updatewatchIdAndEtc(id, type, name);
 
-    //Here Right above we will add in the updateRecommendedAndSimilar
-    //updatewatchName(name);
-    //updatewatchType(type);
-    //bookmarkInit();
     if (type === "tv") {
       document.getElementById("seasoncontainer").removeAttribute('style');
       document.getElementById("episodecontainer").removeAttribute('style');
@@ -692,15 +681,12 @@ function cardclicked(id, name, type) {
       }).then((response) => response.json())
         .then((data) => {
           objlist = [];
-          for (var json of data.seasons) {
+          for (var json of (data.seasons || [])) {
             if (json.name !== null && !json.name.startsWith("Special")) {
-              var obj = {
-                "season": json.season_number,
-                "episode_count": json.episode_count
-              };
-              obj.season = json.season_number;
-              obj.episode_count = json.episode_count;
-              objlist.push(obj);
+              objlist.push({
+                season: json.season_number,
+                episode_count: json.episode_count
+              });
             }
           }
           updateTvContainer();
@@ -709,26 +695,18 @@ function cardclicked(id, name, type) {
           console.log(e);
         });
     } else {
-      console.log('The Card that was clicked is not a Tv Show so we will start movie container!');
       updateMovieContainer();
       updateRecommendedAndSimilar();
       document.getElementById("seasoncontainer").setAttribute('style', 'display: none;');
       document.getElementById("episodecontainer").setAttribute('style', 'display: none;');
     }
-    document.getElementById("tababout").checked = false;
-    document.getElementById("tabhome").checked = false;
-    document.getElementById("tabchannels").checked = false;
-    document.getElementById("tabmovies").checked = false;
-    document.getElementById("tabtvshows").checked = false;
-    document.getElementById("tabsearch").checked = false;
-    document.getElementById("tabwatch").checked = true;
-    //getLogs();
+    switchToWatchTab();
   }
 }
 
 async function updateRecommendedAndSimilar() {
-  var Id = document.cookie.split('; ').find((row) => row.startsWith('watchId='))?.split('=')[1];
-  var type = document.cookie.split('; ').find((row) => row.startsWith('watchType='))?.split('=')[1];
+  var Id = window.Id || document.cookie.split('; ').find((row) => row.startsWith('watchId='))?.split('=')[1];
+  var type = window.typeG || document.cookie.split('; ').find((row) => row.startsWith('watchType='))?.split('=')[1];
   if (Id && type) {
     switch (type) {
       case "tv":
@@ -1027,8 +1005,8 @@ async function tvaddbyPage(n, p) {
       break;
 
     case "recommended":
-      var Id = document.cookie.split('; ').find((row) => row.startsWith('watchId='))?.split('=')[1];
-      var type = document.cookie.split('; ').find((row) => row.startsWith('watchType='))?.split('=')[1];
+      var Id = window.Id || document.cookie.split('; ').find((row) => row.startsWith('watchId='))?.split('=')[1];
+      var type = window.typeG || document.cookie.split('; ').find((row) => row.startsWith('watchType='))?.split('=')[1];
       if (Id && type) {
         switch (type) {
           case "tv":
@@ -1111,8 +1089,8 @@ async function tvaddbyPage(n, p) {
       break;
 
     case "suggested":
-      var Id = document.cookie.split('; ').find((row) => row.startsWith('watchId='))?.split('=')[1];
-      var type = document.cookie.split('; ').find((row) => row.startsWith('watchType='))?.split('=')[1];
+      var Id = window.Id || document.cookie.split('; ').find((row) => row.startsWith('watchId='))?.split('=')[1];
+      var type = window.typeG || document.cookie.split('; ').find((row) => row.startsWith('watchType='))?.split('=')[1];
       if (Id && type) {
         switch (type) {
           case "tv":

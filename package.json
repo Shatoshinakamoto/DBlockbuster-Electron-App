@@ -11,6 +11,16 @@
     "url": "https://github.com/shatoshinakamoto/dblockbuster-electron-app"
   },
   "dependencies": {
+    "@dblockbuster/security": "file:vendor/dblockbuster-security-1.0.0.tgz",
+    "@libp2p/bootstrap": "^12.0.39",
+    "@libp2p/circuit-relay-v2": "^4.2.19",
+    "@libp2p/identify": "^4.1.20",
+    "@libp2p/kad-dht": "^16.4.12",
+    "@libp2p/noise": "^17.0.10",
+    "@libp2p/ping": "^3.1.19",
+    "@libp2p/websockets": "^10.1.28",
+    "@libp2p/yamux": "^8.0.10",
+    "@multiformats/multiaddr": "^13.0.3",
     "axios": "^1.6.5",
     "better-sqlite3": "^11.0.0",
     "cors": "^2.8.5",
@@ -19,43 +29,57 @@
     "getmac": "^6.6.0",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
+    "libp2p": "^3.5.4",
     "lodash": "^4.17.21",
+    "multiformats": "^14.0.8",
     "node-datachannel": "^0.33.7",
     "ws": "^8.14.2"
   },
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "node --test --test-timeout=60000 test/*.test.js",
     "postinstall": "electron-builder install-app-deps",
     "start": "electron .",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder"
+    "dist": "electron-builder",
+    "build:web": "esbuild web/src/libp2p-entry.js --bundle --minify --format=iife --legal-comments=eof --alias:node:crypto=./web/src/empty.js --alias:node:events=./web/src/events.js --alias:ws=./web/src/empty.js --outfile=web/dblockbuster-libp2p.js"
   },
   "build": {
     "appId": "dblockbuster.com.file-provider-tool",
     "extraFiles": [
-      "cloudflared/**/*",
-      "assets",
-      "fonts",
-      "gui",
-      "lib/**/*",
-      "preload.js",
-      "eula.json",
-      "eula_preload.js",
-      "config.json"
+      "cloudflared/**/*"
     ],
     "files": [
       "node_modules/**/*",
       "config/**/*",
       "build/**/*",
+      "assets/**/*",
+      "fonts/**/*",
+      "gui/**/*",
+      "web/**/*",
+      "!web/src/**",
+      "vendor/**/*",
+      "lib/**/*",
       "index.js",
       "index2.js",
+      "preload.js",
+      "eula_preload.js",
+      "config.json",
+      "eula.json",
       "package.json"
     ],
     "dmg": {
       "icon": "build/Logo.png"
     },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "build/Logo.png",
+      "category": "public.app-category.entertainment"
+    },
     "linux": {
-      "category": "Usual Applications",
+      "category": "AudioVideo",
       "maintainer": "Shatoshinakamoto",
       "target": [
         "AppImage"
@@ -68,7 +92,14 @@
     }
   },
   "devDependencies": {
+    "@libp2p/webtransport": "^6.0.47",
     "electron": "^28.2.0",
-    "electron-builder": "^24.9.1"
+    "electron-builder": "^24.9.1",
+    "esbuild": "^0.28.2"
+  },
+  "allowScripts": {
+    "better-sqlite3@11.10.0": true,
+    "electron@28.3.3": true,
+    "esbuild@0.28.2": true
   }
 }
